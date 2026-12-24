@@ -1,4 +1,4 @@
-# HUNG AI OS v0.3.0-alpha — Resource Edition
+# HUNG AI OS v0.4.0-alpha — AI Vision
 
 Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha 0.1; giữ API chat, ghi chú, lịch sử, nhắc việc và thêm hội thoại giọng nói từng câu. Chưa phải bản ISO chính thức.
 
@@ -19,7 +19,7 @@ Trên máy Linux đã cài Debian 12/13: sudo bash install.sh. Sau đó sudo /op
 GitHub Actions > Build experimental live ISO > Run workflow, tải artifact khi thành công. Hoặc trên Debian 13 amd64 sudo bash iso/build.sh. Live ISO chỉ boot thử CLI, không có trình cài đặt ổ đĩa, chưa kèm mô hình AI. Không ghi USB chứa dữ liệu quan trọng. Chưa xác nhận boot thực tế.
 
 ## Dữ liệu và giới hạn
-Preview lưu ở ~/.hung-ai-preview, Linux ở /var/lib/hung-ai. Không gửi hội thoại/audio lên cloud; tải model lần đầu qua Internet. Transcript lưu SQLite nếu save_history=true. Microphone chỉ bật khi chủ động chạy voice; xử lý âm thanh trong RAM. Không có từ đánh thức chuyên dụng: dùng Whisper và ngưỡng năng lượng, có thể nghe nhầm. Half-duplex, không thu trong lúc phát; phát theo câu từ stream, chưa hỗ trợ chen ngang bằng giọng nói, chưa đo độ trễ trên laptop. Ctrl+C dừng. Chưa có camera hoặc smart home. Desktop chỉ hỗ trợ danh sách lệnh cố định trên Windows, mặc định tắt. Không hứa chất lượng ngang ChatGPT Voice.
+Preview lưu ở ~/.hung-ai-preview, Linux ở /var/lib/hung-ai. Không gửi hội thoại/audio lên cloud; tải model lần đầu qua Internet. Transcript lưu SQLite nếu save_history=true. Microphone chỉ bật khi chủ động chạy voice; xử lý âm thanh trong RAM. Không có từ đánh thức chuyên dụng: dùng Whisper và ngưỡng năng lượng, có thể nghe nhầm. Half-duplex, không thu trong lúc phát; phát theo câu từ stream, chưa hỗ trợ chen ngang bằng giọng nói, chưa đo độ trễ trên laptop. Ctrl+C dừng. Camera tùy chọn, chụp theo yêu cầu, không nhận dạng danh tính. Chưa có smart home. Desktop chỉ hỗ trợ danh sách lệnh cố định trên Windows, mặc định tắt. Không hứa chất lượng ngang ChatGPT Voice.
 
 ## Kiểm thử
 python -m unittest discover -s tests -v
@@ -33,3 +33,9 @@ Giữ mặc định Qwen 1.5B; CPU-only, 2 luồng suy luận, 2048 context, t�
 - Bật desktop nếu muốn thử: đặt "desktop_actions": true trong config.json, khởi động lại Preview. Lệnh: "Mở máy tính", "Mở Notepad", "Mở Paint", "Mở File Explorer", "Mở YouTube", "Mở Google". Chỉ mở ứng dụng/URL cố định, không thực thi shell, không xóa file, không tắt máy. Phản hồi là đã gửi yêu cầu mở, không chứng minh cửa sổ đã hiển thị. Microphone có thể nghe nhầm; để tắt desktop khi không cần.
 - "Kiểm tra RAM" là lệnh trực tiếp, không cần LLM.
 - Debian cài mới dùng cùng profile, nhưng desktop action không hỗ trợ trên service. ISO vẫn là live thử nghiệm, chưa có GUI/installer.
+
+## v0.4 — AI Vision (webcam, offline)
+Sau khi git pull, đóng Hung AI cũ, chạy SETUP-VISION-WINDOWS.cmd một lần (Internet chỉ để tải OpenCV). Nếu chưa cài v0.3, chạy SETUP-WINDOWS.cmd trước. Sau đó START-WINDOWS.cmd. Trong dashboard, nhấn Cho phép camera và xác nhận, rồi nhấn Quan sát một lần hoặc nói "Hùng AI ơi, camera thấy gì?". Những lệnh trực tiếp khác: "Kiểm tra webcam", "Phòng có tối không?", "Bạn có thấy tôi không?". Camera mặc định tắt mỗi lần khởi động (trừ khi chủ động sửa vision_enabled trong config.json); quyền trên giao diện chỉ áp dụng phiên chạy hiện tại. Nút Tắt quyền camera ngăn yêu cầu chụp mới; Xóa ảnh hiển thị chỉ xóa ảnh khỏi UI.
+Webcam mở theo yêu cầu, phân tích vùng giống khuôn mặt nhìn thẳng và độ sáng ảnh, rồi đóng. Không chạy LLM thị giác, không nhận diện danh tính, không xác định số người chính xác, không nhận diện vật thể, không đo lux/nhiệt độ. Không ghi ảnh ra đĩa, không gửi cloud; ảnh xem trước chỉ trả về trình duyệt nội bộ và không lưu trong DB. Có thể chỉnh camera_index 0..9 rồi khởi động lại nếu có nhiều camera. Camera bận thì báo lỗi; worker giới hạn 15 giây, chỉ 1 tác vụ đồng thời, OpenCV 1 luồng và ảnh phân tích tối đa 480px ngang. Không cam kết độ trễ trên i3-7130U trước khi thử. Nếu camera không mở, kiểm tra Windows Privacy & security > Camera > Let desktop apps access your camera và đóng ứng dụng dùng webcam.
+Debian: chạy lại sudo bash install.sh để cập nhật, sau đó sudo /opt/hung-ai/setup-vision.sh; yêu cầu webcam tương thích V4L2 và quyền video. Dashboard vẫn chỉ bind localhost; có thể dùng SSH port forwarding để truy cập từ máy quản trị tin cậy. Không bật camera service quay liên tục.
+CI: kiểm thử logic, quyền mặc định, lỗi/timeout, API với worker mô phỏng và xử lý ảnh tổng hợp bằng OpenCV. Chưa kiểm tra webcam vật lý, giọng nói hoặc ISO boot.

@@ -15,8 +15,8 @@ install -d -o hungai -g hungai -m 0700 /var/lib/hung-ai
 install -m 0644 app/*.py app/index.html /opt/hung-ai/app/
 install -m 0644 systemd/*.service /etc/systemd/system/
 [[ -e /etc/hung-ai/config.json ]] || install -m 0644 config.json /etc/hung-ai/config.json
-install -m 0644 requirements-voice.txt /opt/hung-ai/
-install -m 0755 setup-model.sh setup-voice.sh /opt/hung-ai/
+install -m 0644 requirements-voice.txt requirements-vision.txt /opt/hung-ai/
+install -m 0755 setup-model.sh setup-voice.sh setup-vision.sh /opt/hung-ai/
 printf '#!/bin/sh\nexec /usr/bin/python3 /opt/hung-ai/app/cli.py "$@"\n' >/usr/local/bin/hung-ai
 chmod 755 /usr/local/bin/hung-ai
 systemctl daemon-reload
