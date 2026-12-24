@@ -13,14 +13,20 @@ import time
 import uuid
 from pathlib import Path
 
-DEFAULTS={'input_device':None,'output_device':None,'camera_index':0,'voice_threshold':0.015,'stt_threads':2,'followup_seconds':20,'voice_silence_ms':650,'save_history':True,'adaptive_performance':True,'desktop_actions':False,'media_actions':True}
+DEFAULTS={'input_device':None,'output_device':None,'camera_index':0,'voice_threshold':0.015,'stt_threads':2,'followup_seconds':20,'voice_silence_ms':650,'save_history':True,'adaptive_performance':True,'desktop_actions':False,'media_actions':True,'tts_engine':'piper','tts_speed':1.0,'tts_style':'sweet','tts_online_consent':False}
 def validate(values):
     if not isinstance(values,dict) or set(values)-set(DEFAULTS): raise ValueError('Thiết lập không được hỗ trợ.')
     for k,v in values.items():
-        if k in ('save_history','adaptive_performance','desktop_actions','media_actions'):
+        if k in ('save_history','adaptive_performance','desktop_actions','media_actions','tts_online_consent'):
             if type(v) is not bool: raise ValueError(k+' phải là boolean.')
         elif k in ('input_device','output_device'):
             if v is not None and (type(v) is not int or not 0<=v<=255): raise ValueError(k+' không hợp lệ.')
+        elif k=='tts_engine':
+            if v not in ('piper','hoaimy','namminh','nano'):raise ValueError('Giọng không hợp lệ.')
+        elif k=='tts_style':
+            if v not in ('sweet','friendly','professional','calm'):raise ValueError('Phong cách không hợp lệ.')
+        elif k=='tts_speed':
+            if type(v) not in (int,float) or not math.isfinite(v) or not .7<=v<=1.4:raise ValueError('Tốc độ không hợp lệ.')
         elif k=='voice_threshold':
             if type(v) not in (int,float) or not math.isfinite(v) or not 0.001<=v<=0.2: raise ValueError('Ngưỡng microphone từ 0.001 đến 0.2.')
         else:

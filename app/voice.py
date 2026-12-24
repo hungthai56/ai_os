@@ -7,6 +7,7 @@ from core import config,norm,local_json
 from speech_pipeline import play_stream
 from voice_status import VoiceReporter
 from audio_devices import AudioConfigurationError, select, resample
+from natural_voice import NaturalVoice, chunks, SAMPLE
 
 BASE='http://127.0.0.1:8765'
 WAKE=re.compile(r'\b(?:hey\s+)?hung\s*(?:ai|a i|ay)(?:\s+oi)?\b')
@@ -49,8 +50,7 @@ def run_speaker(speak,reporter):
             text=item.get('text')
             if isinstance(text,str) and text.strip():
                 reporter.mark('speaking')
-                chunks,_=split_sentence(text,True)
-                for chunk in chunks:speak(chunk)
+                for chunk in chunks(text):speak(chunk)
                 reporter.mark('standby')
             else:time.sleep(.25)
         except (OSError,ValueError,RuntimeError) as exc:
@@ -68,8 +68,6 @@ def main():
     if a.devices:
         from audio_probe import main as probe
         probe(); return
-    try: from piper_tts import PiperVoice
-    except ImportError: from piper import PiperVoice
     cfg=config(); data=Path(os.environ.get('HUNG_DATA','/var/lib/hung-ai')); rate=16000; block=480
     mic=cfg.get('input_device'); speaker=cfg.get('output_device'); threshold=float(cfg.get('voice_threshold',0.015)); threads=int(cfg.get('stt_threads',2))
     followup=max(3,min(60,int(cfg.get('followup_seconds',20))))
@@ -88,17 +86,15 @@ def main():
         print('AUDIO CONFIGURATION ERROR: '+str(exc),flush=True)
         print('Core can still be used with the keyboard. Run AUDIO-DEVICES.cmd.',flush=True)
         raise SystemExit(2) from None
-    tts=PiperVoice.load(str(data/'models'/'vi_VN-vais1000-medium.onnx'))
+    tts=NaturalVoice(cfg,data,np,log=lambda msg:print(msg,flush=True))
+    print('TTS engine: '+str(tts.engine)+' (offline Piper fallback)',flush=True)
     def speak(text):
-        buf=io.BytesIO()
-        with wave.open(buf,'wb') as f: tts.synthesize_wav(text[:1200],f)
-        buf.seek(0)
-        with wave.open(buf,'rb') as f:
-            audio=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16)
-            audio=resample(audio,f.getframerate(),output_info['selected_rate'],np)
+        for chunk in chunks(text):
+            audio,source_rate=tts.synthesize(chunk)
+            audio=resample(audio,source_rate,output_info['selected_rate'],np)
             if output_info['channels']==2:audio=np.repeat(audio[:,None],2,axis=1)
             sd.play(audio,output_info['selected_rate'],device=speaker,blocking=True)
-    if a.test_speaker: speak('Xin chào, tôi là Hùng AI.'); return
+    if a.test_speaker: speak(SAMPLE); return
     reporter=VoiceReporter(lambda state:local_json(BASE+'/api/voice/status',{'state':state},timeout=1))
     atexit.register(reporter.close)
     if a.speaker_only:

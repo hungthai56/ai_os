@@ -2,6 +2,7 @@
 import re
 import unicodedata
 from media import fold
+from natural_voice import STYLES
 from urllib.parse import urlencode
 
 def schema(name,description,props,required):
@@ -79,7 +80,7 @@ def run(core,messages,request):
     """
     user=messages[-1]['content']
     # Exclude saved notes from tool-selection prompt. Bound history to save context.
-    prompt=[{'role':'system','content':INSTRUCTIONS}]
+    prompt=[{'role':'system','content':INSTRUCTIONS+' '+STYLES.get(core.cfg.get('tts_style'),'')}]
     for m in messages[1:-1][-6:]:
         prompt.append({'role':m['role'],'content':m['content'][:350]})
     prompt.append({'role':'user','content':user})

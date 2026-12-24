@@ -33,3 +33,6 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-voice.txt
       - run: python app/voice_check.py --imports-only
+      - run: python -m pip install -r requirements-natural-voice.txt
+      - run: python -c "import edge_tts, av; from piper import SynthesisConfig"
+      - run: python -m unittest discover -s tests -p test_natural_voice.py -v

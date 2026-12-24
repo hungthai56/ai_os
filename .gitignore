@@ -9,3 +9,5 @@ dist/
 .hung-ai-ha-token
 secrets.yaml
 .env
+
+.venv-vieneu/
