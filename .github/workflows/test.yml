@@ -36,3 +36,20 @@ jobs:
       - run: python -m pip install -r requirements-natural-voice.txt
       - run: python -c "import edge_tts, av; from piper import SynthesisConfig"
       - run: python -m unittest discover -s tests -p test_natural_voice.py -v
+
+  workspace-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/ui_browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-ui-screenshots
+          path: ui-screenshots/
+          if-no-files-found: ignore
