@@ -41,7 +41,7 @@ def stream_chat(text):
             if event.get('done'): done=True; break
         if not done: raise OSError('Chat stream interrupted')
 
-def run_speaker(speak,reporter):
+def run_speaker(speak,reporter,preview=None):
     """Never opens input or loads Whisper; play only completed queued replies."""
     reporter.mark('standby')
     while True:
@@ -50,7 +50,8 @@ def run_speaker(speak,reporter):
             text=item.get('text')
             if isinstance(text,str) and text.strip():
                 reporter.mark('speaking')
-                for chunk in chunks(text):speak(chunk)
+                if item.get('preview') is True and preview is not None:preview(text)
+                else:speak(text)
                 reporter.mark('standby')
             else:time.sleep(.25)
         except (OSError,ValueError,RuntimeError) as exc:
@@ -88,18 +89,40 @@ def main():
         raise SystemExit(2) from None
     tts=NaturalVoice(cfg,data,np,log=lambda msg:print(msg,flush=True))
     print('TTS engine: '+str(tts.engine)+' (offline Piper fallback)',flush=True)
-    def speak(text):
+    def publish_tts():
+        status=tts.status()
+        print('TTS status: '+json.dumps(status,ensure_ascii=True),flush=True)
+        if not a.test_speaker:
+            try:local_json(BASE+'/api/voice/tts',status,timeout=2)
+            except (OSError,ValueError):pass
+    def speak(text,strict=False):
         for chunk in chunks(text):
-            audio,source_rate=tts.synthesize(chunk)
-            audio=resample(audio,source_rate,output_info['selected_rate'],np)
-            if output_info['channels']==2:audio=np.repeat(audio[:,None],2,axis=1)
-            sd.play(audio,output_info['selected_rate'],device=speaker,blocking=True)
-    if a.test_speaker: speak(SAMPLE); return
+            # Re-read the atomic settings file before sending any text to a backend.
+            try:tts.configure(config())
+            except (OSError,ValueError,TypeError):
+                tts.actual=None;tts.reason='config_error';publish_tts()
+                raise ValueError('Cannot reload voice settings') from None
+            try:audio,source_rate=tts.synthesize(chunk,strict=strict)
+            except Exception:
+                if not tts.reason:tts.reason='synthesis_error'
+                publish_tts();raise ValueError('Voice synthesis failed: '+tts.reason) from None
+            try:
+                audio=resample(audio,source_rate,output_info['selected_rate'],np)
+                if output_info['channels']==2:audio=np.repeat(audio[:,None],2,axis=1)
+                sd.play(audio,output_info['selected_rate'],device=speaker,blocking=True)
+            except Exception:
+                tts.actual=None;tts.reason='playback_error';publish_tts()
+                raise ValueError('Audio playback failed') from None
+            publish_tts()
+    if a.test_speaker:
+        try:speak(SAMPLE,strict=True)
+        except ValueError as exc:raise SystemExit(str(exc)) from None
+        return
     reporter=VoiceReporter(lambda state:local_json(BASE+'/api/voice/status',{'state':state},timeout=1))
     atexit.register(reporter.close)
     if a.speaker_only:
         print('READY — speaker only, microphone disabled. Type in the Hung AI interface.',flush=True)
-        run_speaker(speak,reporter)
+        run_speaker(speak,reporter,preview=lambda text:speak(text,strict=True))
         return
     from faster_whisper import WhisperModel
     model=WhisperModel(str(data/'models'/'whisper'),device='cpu',compute_type='int8',cpu_threads=threads)

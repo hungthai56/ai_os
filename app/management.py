@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 
 DEFAULTS={'input_device':None,'output_device':None,'camera_index':0,'voice_threshold':0.015,'stt_threads':2,'followup_seconds':20,'voice_silence_ms':650,'save_history':True,'adaptive_performance':True,'desktop_actions':False,'media_actions':True,'tts_engine':'piper','tts_speed':1.0,'tts_style':'sweet','tts_online_consent':False}
+TTS_KEYS=('tts_engine','tts_speed','tts_style','tts_online_consent')
 def validate(values):
     if not isinstance(values,dict) or set(values)-set(DEFAULTS): raise ValueError('Thiết lập không được hỗ trợ.')
     for k,v in values.items():
@@ -72,6 +73,8 @@ class Management:
             with self.lock:
                 current=read_overrides(self.directory); current.update(values)
                 atomic_json(self.directory/'local-settings.json',current)
+                # Voice reloads saved TTS settings for every utterance; other settings still require restart.
+                self.cfg.update({k:v for k,v in values.items() if k in TTS_KEYS})
                 self.event('settings_saved')
                 return {'ok':True,**self.settings()}
         except (OSError,ValueError,TypeError):

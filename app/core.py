@@ -14,13 +14,13 @@ from performance import Performance
 from voice_status import VoiceStatus
 from speaker_queue import SpeakerQueue
 from natural_voice import STYLES,SAMPLE
-from management import Management, merged_config
+from management import Management, merged_config, TTS_KEYS
 from media import Media
 from media_context import reference, resolve
 import agent
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.11.0'
+VERSION='0.11.1'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -91,6 +91,11 @@ class Core:
             return installed,loaded
     def invalidate_models(self):
         with self._cache_lock: self._model_cache=None
+    def save_settings(self,values):
+        result=self.management.save(values)
+        if result.get('ok'):
+            self.cfg.update({k:result['active'][k] for k in TTS_KEYS})
+        return result
     def status(self):
         profile=self.profile; model=PROFILES[profile]['model']; installed,loaded=self.model_status()
         return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'model_loaded':None if loaded is None else model in loaded,'performance':self.perf.status(),'voice':self.voice_status.snapshot(),'speaker_only':self.speaker.enabled,'tts_engine':self.cfg.get('tts_engine','piper'),'media':self.media.status(),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
@@ -328,14 +333,21 @@ class Handler(BaseHTTPRequestHandler):
                     except (BrokenPipeError,ConnectionResetError): pass
                 return
             if self.path=='/api/speaker/preview':
-                ok=self.server.core.speaker.put(SAMPLE);return self.send({'ok':ok},200 if ok else 409)
-            if self.path=='/api/speaker/take': return self.send({'text':self.server.core.speaker.take()})
+                if not self.server.core.speaker.enabled:return self.send({'ok':False,'error':'Hãy chạy chế độ Speaker Only.'},409)
+                values=data.get('values')
+                if values is not None:
+                    if not isinstance(values,dict) or set(values)!=set(TTS_KEYS):return self.send({'ok':False,'error':'Thiết lập giọng không hợp lệ.'},400)
+                    if values.get('tts_engine') in ('hoaimy','namminh') and values.get('tts_online_consent') is not True:return self.send({'ok':False,'error':'Cần xác nhận gửi văn bản sang Microsoft.'},400)
+                    result=self.server.core.save_settings(values)
+                    if not result['ok']:return self.send(result,400)
+                ok=self.server.core.speaker.put(SAMPLE,preview=True);return self.send({'ok':ok},200 if ok else 409)
+            if self.path=='/api/speaker/take': return self.send(self.server.core.speaker.take_item())
             if self.path=='/api/speaker/clear':
                 self.server.core.speaker.clear();return self.send({'ok':True})
             if self.path=='/api/media/take': return self.send({'item':self.server.core.media.take()})
             if self.path=='/api/media/ack': return self.send({'ok':self.server.core.media.ack(data.get('id'),data.get('ok'))})
             if self.path=='/api/settings':
-                result=self.server.core.management.save(data.get('values')); return self.send(result,200 if result['ok'] else 400)
+                result=self.server.core.save_settings(data.get('values')); return self.send(result,200 if result['ok'] else 400)
             if self.path=='/api/audio/devices':
                 result=self.server.core.management.audio(); return self.send(result,200 if result['ok'] else 409)
             if self.path=='/api/backup/create':
@@ -350,6 +362,8 @@ class Handler(BaseHTTPRequestHandler):
                         shutil.copyfileobj(source,self.wfile)
                     except (BrokenPipeError,ConnectionResetError): pass
                 return
+            if self.path=='/api/voice/tts':
+                ok=self.server.core.voice_status.update_tts(data);return self.send({'ok':ok},200 if ok else 400)
             if self.path=='/api/voice/status':
                 ok=self.server.core.voice_status.update(data.get('state')); return self.send({'ok':ok},200 if ok else 400)
             if self.path=='/api/home/refresh':
