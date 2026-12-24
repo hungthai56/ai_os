@@ -41,8 +41,11 @@ def stream_chat(text):
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--devices',action='store_true'); p.add_argument('--test-speaker',action='store_true'); a=p.parse_args()
-    import numpy as np
-    import sounddevice as sd
+    try:
+        import numpy as np
+        import sounddevice as sd
+    except (ImportError,OSError) as exc:
+        raise SystemExit('Voice dependencies unavailable: '+str(exc)+'. Run REPAIR-VOICE-WINDOWS.cmd or setup-voice.sh.') from None
     if a.devices: print(sd.query_devices()); return
     from faster_whisper import WhisperModel
     try: from piper_tts import PiperVoice

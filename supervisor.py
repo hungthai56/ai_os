@@ -12,6 +12,17 @@ def healthy():
     try:
         with urlopen('http://127.0.0.1:8765/api/health',timeout=2) as r: return r.status==200
     except OSError: return False
+def voice_preflight(env):
+    try:
+        result=subprocess.run([sys.executable,str(ROOT/'app'/'voice_check.py')],cwd=ROOT,env=env,timeout=90)
+        return result.returncode==0
+    except (OSError,subprocess.TimeoutExpired) as exc:
+        print('Voice preflight failed: '+str(exc),flush=True)
+        return False
+
+def failure_action(name):
+    return 'disable' if name=='voice' else 'stop'
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--voice',action='store_true');args=p.parse_args()
     if healthy(): raise SystemExit('Core already running. Close the old session before launching managed mode.')
@@ -21,23 +32,36 @@ def main():
         if s.connect_ex(('127.0.0.1',8765))==0: raise SystemExit('Port 8765 is already occupied.')
     env={**os.environ,'HUNG_DATA':str(Path.home()/'.hung-ai-preview'),'HUNG_CONFIG':str(ROOT/'config.json')}
     jobs={'core':[sys.executable,str(ROOT/'preview.py'),'--no-browser']}
-    if args.voice: jobs['voice']=[sys.executable,str(ROOT/'app'/'voice.py')]
+    if args.voice:
+        if voice_preflight(env): jobs['voice']=[sys.executable,str(ROOT/'app'/'voice.py')]
+        else: print('Voice unavailable. Run REPAIR-VOICE-WINDOWS.cmd, then restart. Core will remain available without microphone.',flush=True)
     children={};attempts={k:[] for k in jobs}; opened=False
     flags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=='nt' else 0
     try:
         while True:
-            for name,cmd in jobs.items():
+            for name,cmd in list(jobs.items()):
                 if name=='voice' and not healthy(): continue
                 child=children.get(name)
                 if child is not None and child.poll() is None: continue
                 now=time.monotonic();attempts[name]=[t for t in attempts[name] if now-t<120]
                 if len(attempts[name])>=3:
                     print(name+' stopped after repeated failures. Review console and restart manually.',flush=True)
+                    if failure_action(name)=='disable':
+                        jobs.pop(name)
+                        print('Core remains available at http://127.0.0.1:8765. Repair Voice and restart when ready.',flush=True)
+                        continue
                     return
                 if child is not None:
                     print(name+' exited '+str(child.returncode)+'; restarting in 3 seconds.',flush=True)
                     time.sleep(3)
-                children[name]=subprocess.Popen(cmd,cwd=ROOT,env=env,creationflags=flags)
+                try: children[name]=subprocess.Popen(cmd,cwd=ROOT,env=env,creationflags=flags)
+                except OSError as exc:
+                    print(name+' failed to start: '+str(exc),flush=True)
+                    if failure_action(name)=='disable':
+                        jobs.pop(name)
+                        print('Core remains available; repair Voice and restart.',flush=True)
+                        continue
+                    return
                 attempts[name].append(now)
             if not opened and healthy():
                 webbrowser.open('http://127.0.0.1:8765/');opened=True
