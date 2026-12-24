@@ -3,7 +3,7 @@ set -euo pipefail
 [[ $EUID == 0 ]] || exit 1
 [[ -f /etc/hung-ai/config.json ]] || exit 1
 MODEL=${1:-qwen2.5:1.5b}
-[[ $MODEL =~ ^qwen2\.5:(0\.5b|1\.5b|3b|7b)$ ]] || exit 1
+[[ $MODEL =~ ^qwen2\.5:(0\.5b|1\.5b|3b)$ ]] || exit 1
 if ! command -v ollama >/dev/null; then
   tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
   curl -fL --retry 3 https://ollama.com/install.sh -o "$tmp"
@@ -23,3 +23,4 @@ import json,sys,pathlib
 p=pathlib.Path('/etc/hung-ai/config.json'); d=json.loads(p.read_text()); d['model']=sys.argv[1]; p.write_text(json.dumps(d,indent=2)+'\n')
 PY
 systemctl restart hung-ai
+echo 'Model downloaded. If a profile was previously saved, choose the new profile from the local web interface.'

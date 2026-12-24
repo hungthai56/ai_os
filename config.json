@@ -5,5 +5,7 @@
   "stt_threads": 2,
   "input_device": null,
   "output_device": null,
-  "followup_seconds": 15
+  "followup_seconds": 20,
+  "desktop_actions": false,
+  "voice_silence_ms": 650
 }

@@ -1,4 +1,4 @@
-# HUNG AI OS v0.2.0-alpha — Natural Voice
+# HUNG AI OS v0.3.0-alpha — Resource Edition
 
 Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha 0.1; giữ API chat, ghi chú, lịch sử, nhắc việc và thêm hội thoại giọng nói từng câu. Chưa phải bản ISO chính thức.
 
@@ -6,7 +6,7 @@ Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha
 1. Cài Python 3.12 x64 từ https://www.python.org/downloads/windows/ và Ollama từ https://ollama.com/download (khởi chạy Ollama).
 2. Clone repo hoặc git pull. Bấm **SETUP-WINDOWS.cmd** để tạo môi trường riêng, tải Qwen 2.5 1.5B, Faster Whisper base và Piper tiếng Việt. Cần Internet lần đầu và vài GB ổ đĩa. Chọn Python 3.12 để tránh lỗi wheel trên 3.14.
 3. Bấm **PREVIEW-WINDOWS.cmd**. Trình duyệt mở http://127.0.0.1:8765.
-4. Bấm **VOICE-WINDOWS.cmd** trong cửa sổ khác. Đợi thông báo READY, nói “Hùng AI ơi, mấy giờ rồi?”. Sau câu trả lời có 15 giây để nói tiếp. Nói “dừng nghe” để quay về chế độ đánh thức. Ctrl+C dừng microphone.
+4. Bấm **VOICE-WINDOWS.cmd** trong cửa sổ khác. Đợi thông báo READY, nói “Hùng AI ơi, mấy giờ rồi?”. Sau câu trả lời có 20 giây để nói tiếp. Nói “dừng nghe” để quay về chế độ đánh thức. Ctrl+C dừng microphone.
 5. Nếu âm thanh lỗi, chạy **AUDIO-DEVICES.cmd**, sửa input_device/output_device (số index) trong config.json. Có thể chỉnh voice_threshold (mặc định 0.015), stt_threads và followup_seconds. Không cần cài lại Windows.
 
 Thử: “Ghi nhớ: tôi cần tưới cây”, “Bạn nhớ gì?”, “Nhắc tôi sau 1 phút uống nước”, “Hãy giải thích vì sao trời mưa”.
@@ -19,8 +19,17 @@ Trên máy Linux đã cài Debian 12/13: sudo bash install.sh. Sau đó sudo /op
 GitHub Actions > Build experimental live ISO > Run workflow, tải artifact khi thành công. Hoặc trên Debian 13 amd64 sudo bash iso/build.sh. Live ISO chỉ boot thử CLI, không có trình cài đặt ổ đĩa, chưa kèm mô hình AI. Không ghi USB chứa dữ liệu quan trọng. Chưa xác nhận boot thực tế.
 
 ## Dữ liệu và giới hạn
-Preview lưu ở ~/.hung-ai-preview, Linux ở /var/lib/hung-ai. Không gửi hội thoại/audio lên cloud; tải model lần đầu qua Internet. Transcript lưu SQLite nếu save_history=true. Microphone chỉ bật khi chủ động chạy voice; xử lý âm thanh trong RAM. Không có từ đánh thức chuyên dụng: dùng Whisper và ngưỡng năng lượng, có thể nghe nhầm. Half-duplex, không thu trong lúc phát; phát theo câu từ stream, chưa hỗ trợ chen ngang bằng giọng nói, chưa đo độ trễ trên laptop. Ctrl+C dừng. Chưa có camera, smart home hoặc điều khiển desktop. Không hứa chất lượng ngang ChatGPT Voice.
+Preview lưu ở ~/.hung-ai-preview, Linux ở /var/lib/hung-ai. Không gửi hội thoại/audio lên cloud; tải model lần đầu qua Internet. Transcript lưu SQLite nếu save_history=true. Microphone chỉ bật khi chủ động chạy voice; xử lý âm thanh trong RAM. Không có từ đánh thức chuyên dụng: dùng Whisper và ngưỡng năng lượng, có thể nghe nhầm. Half-duplex, không thu trong lúc phát; phát theo câu từ stream, chưa hỗ trợ chen ngang bằng giọng nói, chưa đo độ trễ trên laptop. Ctrl+C dừng. Chưa có camera hoặc smart home. Desktop chỉ hỗ trợ danh sách lệnh cố định trên Windows, mặc định tắt. Không hứa chất lượng ngang ChatGPT Voice.
 
 ## Kiểm thử
 python -m unittest discover -s tests -v
 CI chạy Python 3.12 trên Windows/Linux. Test mô phỏng LLM, không kiểm tra microphone thật. Không lưu model, venv hoặc DB vào Git. Tất cả chạy miễn phí ngoài điện và phần cứng.
+
+## v0.3 — cấu hình i3-7130U / 8 GB
+Giữ mặc định Qwen 1.5B; CPU-only, 2 luồng suy luận, 2048 context, tối đa 128 token/câu trả lời, giữ mô hình 5 phút. Không tự chạy 3B chỉ vì đủ RAM; CPU 2 nhân có thể chậm. Whisper base INT8, 2 luồng, ngưỡng im lặng 650 ms. Số đo STT xuất trong cửa sổ Voice. Đây là thiết lập ban đầu, chưa benchmark trên laptop.
+- Nếu đã setup v0.2, đóng các cửa sổ đang chạy, git pull origin main, bấm START-WINDOWS.cmd. Nếu chưa setup, chạy SETUP-WINDOWS.cmd trước. Giữ nguyên DB tại ~/.hung-ai-preview.
+- Dashboard hiển thị RAM khả dụng, luồng CPU, ổ đĩa trống, độ trễ token đầu và token/s đo từ Ollama. Thông số đo chỉ xuất hiện sau câu hỏi gửi LLM, không phải lệnh nội bộ.
+- Tùy chọn DOWNLOAD-QUALITY-MODEL.cmd (3B) hoặc DOWNLOAD-LITE-MODEL.cmd (0.5B), sau đó chọn chế độ trên dashboard. Chuyển chế độ chỉ khi đã tải model và không có hội thoại đang chạy. Core giải phóng model trước, lưu chế độ trong SQLite. 3B có thể chậm rõ rệt. Không tự tải model.
+- Bật desktop nếu muốn thử: đặt "desktop_actions": true trong config.json, khởi động lại Preview. Lệnh: "Mở máy tính", "Mở Notepad", "Mở Paint", "Mở File Explorer", "Mở YouTube", "Mở Google". Chỉ mở ứng dụng/URL cố định, không thực thi shell, không xóa file, không tắt máy. Phản hồi là đã gửi yêu cầu mở, không chứng minh cửa sổ đã hiển thị. Microphone có thể nghe nhầm; để tắt desktop khi không cần.
+- "Kiểm tra RAM" là lệnh trực tiếp, không cần LLM.
+- Debian cài mới dùng cùng profile, nhưng desktop action không hỗ trợ trên service. ISO vẫn là live thử nghiệm, chưa có GUI/installer.

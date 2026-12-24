@@ -29,7 +29,7 @@ def split_sentence(buffer,final=False):
 
 def stream_chat(text):
     req=Request(BASE+'/api/stream',data=json.dumps({'text':text}).encode(),headers={'Content-Type':'application/json'})
-    with urlopen(req,timeout=130) as response:
+    with urlopen(req,timeout=190) as response:
         done=False
         for line in response:
             event=json.loads(line)
@@ -47,7 +47,8 @@ def main():
     except ImportError: from piper import PiperVoice
     cfg=config(); data=Path(os.environ.get('HUNG_DATA','/var/lib/hung-ai')); rate=16000; block=480
     mic=cfg.get('input_device'); speaker=cfg.get('output_device'); threshold=float(cfg.get('voice_threshold',0.015)); threads=int(cfg.get('stt_threads',2))
-    followup=max(3,min(60,int(cfg.get('followup_seconds',15))))
+    followup=max(3,min(60,int(cfg.get('followup_seconds',20))))
+    silence_blocks=max(12,min(60,int(cfg.get('voice_silence_ms',650))//30))
     tts=PiperVoice.load(str(data/'models'/'vi_VN-vais1000-medium.onnx'))
     def speak(text):
         buf=io.BytesIO()
@@ -70,10 +71,13 @@ def main():
                     if rms>=threshold: started=True; frames=list(pre)
                 else:
                     frames.append(frame); quiet=quiet+1 if rms<threshold else 0
-                    if quiet>=23: break
+                    if quiet>=silence_blocks: break
         if not started or len(frames)<12: return ''
+        begin=time.monotonic()
         segments,_=model.transcribe(np.concatenate(frames),language='vi',beam_size=1,vad_filter=True,condition_on_previous_text=False)
-        return ' '.join(s.text.strip() for s in segments).strip()
+        result=' '.join(s.text.strip() for s in segments).strip()
+        logging.info('STT %.2fs',time.monotonic()-begin)
+        return result
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(message)s')
     logging.info('READY — microphone local, half-duplex. Ctrl+C stops.')
     active_until=0

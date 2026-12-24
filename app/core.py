@@ -6,8 +6,11 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
+from resources import PROFILES, hardware, options, throughput
+from actions import desktop
+
 ROOT=Path(__file__).resolve().parent
-VERSION='0.2.0'
+VERSION='0.3.0'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -31,29 +34,56 @@ class Core:
     def __init__(self,directory,cfg=None,chat=None):
         self.cfg=cfg or {}; self.directory=Path(directory); self.directory.mkdir(parents=True,exist_ok=True)
         self.db=self.directory/'memory.sqlite3'; self.lock=threading.Lock(); self.chat=chat
+        self.last_metrics={}; self.profile='balanced'
+        self.cfg=dict(self.cfg)
+        self.profile=next((k for k,p in PROFILES.items() if p['model']==self.cfg.get('model')), 'balanced')
         with self.connect() as c:
             c.executescript('CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,text TEXT NOT NULL,created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,user TEXT NOT NULL,assistant TEXT NOT NULL); CREATE TABLE IF NOT EXISTS reminders(id INTEGER PRIMARY KEY,text TEXT NOT NULL,due INTEGER NOT NULL,acknowledged INTEGER NOT NULL DEFAULT 0);')
+        with self.connect() as c:
+            c.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)')
+            row=c.execute("SELECT value FROM settings WHERE key='profile'").fetchone()
+            if row and row[0] in PROFILES: self.profile=row[0]
     @contextmanager
     def connect(self):
         c=sqlite3.connect(self.db,timeout=10)
         try:
             with c: yield c
         finally: c.close()
+    def installed(self):
+        try:
+            return [m['name'] for m in local_json('http://127.0.0.1:11434/api/tags',timeout=1).get('models',[])]
+        except (OSError,ValueError,KeyError): return []
     def status(self):
-        model=self.cfg.get('model',DEFAULT_MODEL)
-        try: ready=model in [m['name'] for m in local_json('http://127.0.0.1:11434/api/tags',timeout=1).get('models',[])]
-        except (OSError,ValueError,KeyError): ready=False
-        return {'version':VERSION,'model':model,'model_ready':ready,**meminfo()}
+        profile=self.profile; model=PROFILES[profile]['model']; installed=self.installed()
+        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'desktop_actions':self.cfg.get('desktop_actions',False),**hardware(self.directory)}
+    def set_profile(self,profile):
+        if not isinstance(profile,str) or profile not in PROFILES: return {'ok':False,'error':'Chế độ không hợp lệ.'}
+        with self.lock:
+            model=PROFILES[profile]['model']
+            if model not in self.installed(): return {'ok':False,'error':'Chưa tải mô hình. Chạy ollama pull '+model}
+            previous=PROFILES[self.profile]['model']
+            if profile!=self.profile:
+                try: local_json('http://127.0.0.1:11434/api/generate',{'model':previous,'keep_alive':0,'stream':False},timeout=5)
+                except (OSError,ValueError): return {'ok':False,'error':'Chưa giải phóng mô hình cũ. Thử lại sau hoặc dùng ollama stop '+previous}
+            with self.connect() as c: c.execute("INSERT INTO settings(key,value) VALUES ('profile',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(profile,))
+            self.profile=profile; self.last_metrics={}
+            return {'ok':True,'profile':profile,'model':model}
     def ollama(self,messages):
-        payload={'model':self.cfg.get('model',DEFAULT_MODEL),'messages':messages,'stream':True,'keep_alive':'10m','options':{'num_ctx':2048,'num_predict':220,'temperature':0.4}}
+        p=PROFILES[self.profile]
+        payload={'model':p['model'],'messages':messages,'stream':True,'keep_alive':p['keep_alive'],'options':options(self.profile)}
         req=Request('http://127.0.0.1:11434/api/chat',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-        with urlopen(req,timeout=120) as r:
+        begin=time.monotonic(); first=None
+        with urlopen(req,timeout=180) as r:
             for line in r:
                 obj=json.loads(line)
                 if obj.get('error'): raise ValueError('Ollama error')
                 content=obj.get('message',{}).get('content','')
-                if content: yield content
-                if obj.get('done'): return
+                if content:
+                    if first is None: first=time.monotonic()-begin
+                    yield content
+                if obj.get('done'):
+                    self.last_metrics={'model':p['model'],'first_token_s':round(first,2) if first is not None else None,'elapsed_s':round(time.monotonic()-begin,2),'tokens_per_second':throughput(obj)}
+                    return
         raise ValueError('incomplete Ollama response')
     def due(self):
         with self.connect() as c: return [{'id':i,'text':t,'due':d} for i,t,d in c.execute('SELECT id,text,due FROM reminders WHERE acknowledged=0 AND due<=? ORDER BY due LIMIT 20',(int(time.time()),))]
@@ -65,6 +95,11 @@ class Core:
             return 'action',f'Bây giờ là {now:%H:%M}, ngày {now:%d/%m/%Y}.'
         if s in ('kiem tra he thong','trang thai he thong'):
             m=self.status(); return 'action',f"Mô hình AI {'sẵn sàng' if m['model_ready'] else 'chưa sẵn sàng'}."
+        if s in ('kiem tra ram','ram con bao nhieu','bo nho con bao nhieu'):
+            h=hardware(self.directory); free=h.get('ram_available_mb'); total=h.get('ram_total_mb')
+            return 'action',f'RAM khả dụng {free} MB trên {total} MB.' if free is not None else 'Chưa đọc được bộ nhớ hệ thống.'
+        result=desktop(s,self.cfg.get('desktop_actions',False))
+        if result: return result
         if s in ('ban nho gi','liet ke ghi chu','doc ghi chu','ghi chu cua toi'):
             with self.connect() as c: rows=c.execute('SELECT text FROM notes ORDER BY id DESC LIMIT 10').fetchall()
             return 'action','Các ghi chú gần nhất: '+ '; '.join(x[0] for x in rows) if rows else 'Chưa có ghi chú.'
@@ -98,6 +133,7 @@ class Core:
             for u,a in reversed(hist): msgs.extend([{'role':'user','content':u},{'role':'assistant','content':a}])
             msgs.append({'role':'user','content':text})
             parts=[]
+            self.last_metrics={}
             try:
                 chunks=[self.chat(msgs)] if self.chat else self.ollama(msgs)
                 for chunk in chunks:
@@ -150,6 +186,8 @@ class Handler(BaseHTTPRequestHandler):
                             self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode()); self.wfile.flush()
                     except (BrokenPipeError,ConnectionResetError): pass
                 return
+            if self.path=='/api/profile':
+                result=self.server.core.set_profile(data.get('profile')); return self.send(result,200 if result['ok'] else 400)
             if self.path=='/api/ack' and type(data.get('id')) is int: return self.send({'ok':self.server.core.ack(data['id'])})
             return self.send({'error':'invalid request'},400)
         except (ValueError,AttributeError): return self.send({'error':'invalid request'},400)

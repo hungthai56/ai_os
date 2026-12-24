@@ -6,7 +6,8 @@ os.environ.setdefault('HUNG_CONFIG',str(root/'config.json'))
 os.environ.setdefault('HUNG_DATA',str(Path.home()/'.hung-ai-preview'))
 from core import Core,Handler,ThreadingHTTPServer,config
 if __name__=='__main__':
-    server=ThreadingHTTPServer(('127.0.0.1',8765),Handler); server.core=Core(os.environ['HUNG_DATA'],config())
+    cfg=config(); cfg['desktop_actions']=os.name=='nt' and cfg.get('desktop_actions',False)
+    server=ThreadingHTTPServer(('127.0.0.1',8765),Handler); server.core=Core(os.environ['HUNG_DATA'],cfg)
     print('HUNG AI: http://127.0.0.1:8765 | Ctrl+C to stop',flush=True)
     threading.Timer(.5,lambda:webbrowser.open('http://127.0.0.1:8765')).start()
     try: server.serve_forever()
