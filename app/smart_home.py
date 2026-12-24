@@ -88,6 +88,9 @@ class HomeAssistant:
         if key not in self.entities: raise ValueError('Chưa cấu hình thiết bị.')
         entity=self.entities[key]; domain=entity.split('.')[0]
         if key=='ac' and op=='temperature':
+            settings=self.request('config')
+            if settings.get('unit_system',{}).get('temperature')!='°C':
+                raise ValueError('Home Assistant must use Celsius for AC setpoints.')
             self.request('services/climate/set_temperature',{'entity_id':entity,'temperature':value,'hvac_mode':'cool'})
         else:
             self.request('services/'+domain+'/turn_'+op,{'entity_id':entity})

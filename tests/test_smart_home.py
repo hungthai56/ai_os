@@ -54,9 +54,12 @@ class SmartHomeTests(unittest.TestCase):
     def test_ha_state_and_verify(self):
         with patch.dict(os.environ,{'HUNG_HA_TOKEN':'test'}):
             ha=HomeAssistant({'url':'http://127.0.0.1:8123','entities':{'ac':'climate.room','temperature':'sensor.temp'}})
-        ha.request=Mock(side_effect=[[],{'entity_id':'climate.room','state':'cool','attributes':{'temperature':25}}])
+        ha.request=Mock(side_effect=[{'unit_system':{'temperature':'°C'}},[],{'entity_id':'climate.room','state':'cool','attributes':{'temperature':25}}])
         state,ok=ha.command('ac','temperature',25)
         self.assertTrue(ok); self.assertEqual(state['target'],25)
+        ha.request=Mock(return_value={'unit_system':{'temperature':'°F'}})
+        with self.assertRaises(ValueError): ha.command('ac','temperature',25)
+        self.assertEqual(ha.request.call_count,1)
         ha.request=Mock(return_value={'entity_id':'sensor.temp','state':'80','attributes':{'unit_of_measurement':'°F'}})
         self.assertEqual(ha.state('temperature')['state'],'unknown')
     def test_core_and_http(self):
