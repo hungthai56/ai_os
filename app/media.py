@@ -59,6 +59,10 @@ def url_for(site,query):
         return 'https://www.youtube.com/results?'+urlencode({'search_query':query}) if query else 'https://www.youtube.com/'
     if site=='google':
         return 'https://www.google.com/search?'+urlencode({'q':query}) if query else 'https://www.google.com/'
+    if site=='maps':
+        return 'https://www.google.com/maps/search/?'+urlencode({'api':1,'query':query}) if query else 'https://www.google.com/maps'
+    if site=='directions':
+        return 'https://www.google.com/maps/dir/?'+urlencode({'api':1,'destination':query})
     raise ValueError('unsupported site')
 
 def valid_url(url):
@@ -67,6 +71,12 @@ def valid_url(url):
         p=urlsplit(url)
         if p.scheme!='https' or p.fragment or p.netloc not in ('www.youtube.com','www.google.com'): return False
         if p.path=='/': return not p.query
+        if p.netloc=='www.google.com' and p.path=='/maps': return not p.query
+        if p.netloc=='www.google.com' and p.path in ('/maps/search/','/maps/dir/'):
+            q=parse_qs(p.query)
+            if q.get('api')!=['1'] or any(len(v)!=1 for v in q.values()):return False
+            if p.path=='/maps/search/':return set(q)=={'api','query'}
+            return {'api','destination'}<=set(q)<={'api','destination','origin','travelmode'} and q.get('travelmode',[''])[0] in ('','driving','walking','bicycling','transit')
         key='search_query' if p.netloc=='www.youtube.com' and p.path=='/results' else 'q' if p.netloc=='www.google.com' and p.path=='/search' else None
         return key is not None and set(parse_qs(p.query))=={key}
     except ValueError: return False
@@ -84,11 +94,24 @@ class Media:
         return self.open_search(*request)
     def open_search(self,site,query):
         if not self.enabled: return 'unsupported','Chức năng mở web và tìm nhạc đang tắt trong Thiết lập.'
-        if site not in ('youtube','google') or not isinstance(query,str): return 'unsupported','Yêu cầu tìm kiếm không hợp lệ.'
+        if site not in ('youtube','google','maps','directions') or not isinstance(query,str): return 'unsupported','Yêu cầu tìm kiếm không hợp lệ.'
         if len(query)>200 or any(ord(c)<32 for c in query):
             return 'unsupported','Tên tìm kiếm quá dài hoặc không hợp lệ.'
-        url=url_for(site,query)
-        name='YouTube' if site=='youtube' else 'Google'
+        if site=='directions' and not query.strip():return 'clarification','Bạn muốn đi đến đâu?'
+        return self.launch(site,query,url_for(site,query))
+    def open_directions(self,destination,origin='',mode=''):
+        if not self.enabled:return 'unsupported','Mở web đang tắt trong Thiết lập.'
+        if not isinstance(destination,str) or not destination.strip() or any(not isinstance(v,str) or len(v)>200 or any(ord(c)<32 for c in v) for v in (destination,origin,mode)):
+            return 'clarification','Địa điểm không hợp lệ.'
+        if mode not in ('','driving','walking','bicycling','transit'):return 'unsupported','Phương tiện không hợp lệ.'
+        params={'api':1,'destination':destination}
+        if origin:params['origin']=origin
+        if mode:params['travelmode']=mode
+        return self.launch('directions',destination,'https://www.google.com/maps/dir/?'+urlencode(params))
+    def launch(self,site,query,url):
+        if not self.enabled or not valid_url(url):return 'unsupported','Liên kết không được phép.'
+        name={'youtube':'YouTube','google':'Google','maps':'Google Maps','directions':'Google Maps chỉ đường'}[site]
+        suffix=' Chọn kết quả để phát; cần Internet.' if site=='youtube' else ' Xem kết quả trên trình duyệt; cần Internet.'
         with self.lock:
             self.seq+=1
             self.last={'id':self.seq,'site':site,'query':query,'url':url,'label':name+(': '+query if query else '')}
@@ -96,7 +119,7 @@ class Media:
                 try: launched=webbrowser.open_new_tab(url)
                 except (OSError,ValueError,webbrowser.Error): launched=False
                 self.last['state']='requested' if launched else 'link_only'
-                return ('action' if launched else 'unavailable'),('Đã gửi yêu cầu mở '+name+(' và tìm '+query if query else '')+'. Chọn kết quả để phát; cần Internet.' if launched else 'Chưa mở được trình duyệt. Bấm liên kết trong giao diện AI.')
+                return ('action' if launched else 'unavailable'),('Đã gửi yêu cầu mở '+name+(' và tìm '+query if query else '')+'.'+suffix if launched else 'Chưa mở được trình duyệt. Bấm liên kết trong giao diện AI.')
             self.pending=(time.monotonic(),dict(self.last))
             self.last['state']='queued'
             return 'action','Đã chuyển yêu cầu mở '+name+(' và tìm '+query if query else '')+' tới phiên đồ họa. Nếu chưa mở, bấm liên kết trên giao diện. Cần Internet.'

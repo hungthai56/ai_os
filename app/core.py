@@ -15,9 +15,10 @@ from voice_status import VoiceStatus
 from management import Management, merged_config
 from media import Media
 from media_context import reference, resolve
+import agent
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.9.2'
+VERSION='0.10.0'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -98,7 +99,9 @@ class Core:
             if model not in self.installed(): return {'ok':False,'error':'Chưa tải mô hình. Chạy ollama pull '+model}
             previous=PROFILES[self.profile]['model']
             if profile!=self.profile:
-                try: local_json('http://127.0.0.1:11434/api/generate',{'model':previous,'keep_alive':0,'stream':False},timeout=5)
+                try:
+                    loaded=self.loaded()
+                    if loaded is None or previous in loaded:local_json('http://127.0.0.1:11434/api/generate',{'model':previous,'keep_alive':0,'stream':False},timeout=5)
                 except (OSError,ValueError): return {'ok':False,'error':'Chưa giải phóng mô hình cũ. Thử lại sau hoặc dùng ollama stop '+previous}
             with self.connect() as c: c.execute("INSERT INTO settings(key,value) VALUES ('profile',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(profile,))
             self.profile=profile; self.last_metrics={}; self.invalidate_models()
@@ -134,6 +137,15 @@ class Core:
         except (OSError,ValueError,KeyError): return {'ok':False,'error':'Không giải phóng được mô hình.'}
         finally:
             self.invalidate_models(); self.perf.mark('idle'); self.lock.release()
+    def agent_request(self,messages,tools):
+        p=PROFILES[self.profile]; loaded=self.loaded()
+        decision=self.perf.decide(self.profile,None if loaded is None else p['model'] in loaded)
+        if not decision['allowed']:raise MemoryError(decision['message'])
+        begin=time.monotonic()
+        obj=local_json('http://127.0.0.1:11434/api/chat',{'model':p['model'],'messages':messages,'tools':tools,'stream':False,'think':False,'keep_alive':p['keep_alive'],'options':decision['options']},timeout=180)
+        if not isinstance(obj,dict) or obj.get('error'):raise ValueError('agent request failed')
+        self.last_metrics={'model':p['model'],'first_token_s':None,'elapsed_s':round(time.monotonic()-begin,2),'tokens_per_second':throughput(obj)}
+        return obj
     def ollama(self,messages):
         p=PROFILES[self.profile]; loaded=self.loaded()
         decision=self.perf.decide(self.profile,None if loaded is None else p['model'] in loaded)
@@ -184,6 +196,8 @@ class Core:
             return 'action',f'RAM khả dụng {free} MB trên {total} MB.' if free is not None else 'Chưa đọc được bộ nhớ hệ thống.'
         if s in ('nhin toi','nhin xem','quan sat phong','kiem tra camera','kiem tra webcam','co ai truoc camera khong','co ai trong phong khong','ban co thay toi khong','camera thay gi','phong co toi khong','phong co sang khong'):
             return describe(self.vision.capture())
+        maps=agent.maps_direct(text)
+        if maps: return self.media.open_search(*maps)
         result=self.home.route(s)
         if result: return result
         if reference(text):
@@ -213,6 +227,7 @@ class Core:
             value=text[m.start(3):].strip(); due=int(time.time())+seconds
             with self.connect() as c: c.execute('INSERT INTO reminders(text,due) VALUES (?,?)',(value,due))
             return 'action',f'Đã lưu lời nhắc: {value}. Thời điểm: {dt.datetime.fromtimestamp(due):%H:%M %d/%m}.'
+        if self.profile.startswith('agent') and agent.wants_web(text):return None
         if re.match(r'^(bat|tat|mo|dong|xoa|gui|mua|dieu khien|dat bao thuc|nhac)\b',s):
             return 'unsupported','Lệnh này chưa được kết nối hoặc hỗ trợ. Tôi chưa thực hiện thao tác nào.'
         return None
@@ -239,6 +254,10 @@ class Core:
             parts=[]
             self.last_metrics={}
             try:
+                if self.profile.startswith('agent') and not self.chat:
+                    kind,answer=agent.run(self,msgs,self.agent_request)
+                    self.record_turn(text,answer)
+                    yield {'delta':answer};yield {'done':True,'kind':kind};return
                 chunks=[self.chat(msgs)] if self.chat else self.ollama(msgs)
                 for chunk in chunks:
                     if chunk: parts.append(chunk); yield {'delta':chunk}

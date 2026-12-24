@@ -8,7 +8,7 @@ WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/hung-ai-build.XXXXXX")
 apt-get update
 apt-get install -y live-build debootstrap xorriso squashfs-tools
 cd "$WORK"
-lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_OS_092 --bootappend-live 'boot=live components username=hung live-config.nocomponents=lightdm timezone=Asia/Ho_Chi_Minh'
+lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_OS_010 --bootappend-live 'boot=live components username=hung live-config.nocomponents=lightdm timezone=Asia/Ho_Chi_Minh'
 mkdir -p config/package-lists config/includes.chroot/opt/hung-ai/app config/includes.chroot/opt/hung-ai/systemd config/includes.chroot/usr/local/bin config/includes.chroot/etc/hung-ai config/hooks/normal
 cat >config/package-lists/hung-ai.list.chroot <<'EOF'
 python3
@@ -55,13 +55,13 @@ install -m 0644 /opt/hung-ai/systemd/*.service /etc/systemd/system/
 bash /opt/hung-ai/kiosk/install-files.sh
 systemctl enable hung-ai.service NetworkManager.service lightdm.service
 systemctl set-default graphical.target
-printf '\nHUNG AI OS 0.9.2 — KIOSK LIVE PREVIEW. Ctrl+Alt+F2 for terminal. No disk installer.\n' >>/etc/issue
+printf '\nHUNG AI OS 0.10 — KIOSK LIVE PREVIEW. Ctrl+Alt+F2 for terminal. No disk installer.\n' >>/etc/issue
 EOF
 chmod +x config/hooks/normal/0900-hung-ai.hook.chroot
 lb build
 ISO=$(find "$WORK" -maxdepth 1 -name '*.iso' -print -quit)
 [[ -n $ISO && -s $ISO ]]
 mkdir -p "$ROOT/dist"
-cp "$ISO" "$ROOT/dist/HungAI-OS-v0.9.2-live-amd64.iso"
+cp "$ISO" "$ROOT/dist/HungAI-OS-v0.10-live-amd64.iso"
 cd "$ROOT/dist"
-sha256sum HungAI-OS-v0.9.2-live-amd64.iso >SHA256SUMS.txt
+sha256sum HungAI-OS-v0.10-live-amd64.iso >SHA256SUMS.txt

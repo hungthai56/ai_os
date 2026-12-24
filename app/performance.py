@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from resources import hardware, options
 
-COLD_MIN_MB={'lite':1100,'balanced':1800,'quality':3000}
+COLD_MIN_MB={'lite':1100,'balanced':1800,'quality':3000,'agent':4200,'agent_lite':2300}
 def cpu_times():
     try:
         if os.name=='nt':
@@ -35,7 +35,7 @@ def plan(profile,available,loaded=None,adaptive=True):
     if available<768 or (loaded is False and available<COLD_MIN_MB[profile]):
         return {'allowed':False,'options':opts,'mode':'blocked','message':'RAM khả dụng thấp. Hãy đóng ứng dụng khác hoặc chọn mô hình nhẹ hơn.'}
     if adaptive and available<1800:
-        opts['num_ctx']=min(opts['num_ctx'],1536); opts['num_predict']=min(opts['num_predict'],80)
+        opts['num_ctx']=min(opts['num_ctx'],3072 if profile.startswith('agent') else 1536); opts['num_predict']=min(opts['num_predict'],128 if profile.startswith('agent') else 80)
         return {'allowed':True,'options':opts,'mode':'conserve','message':'Giảm ngữ cảnh và độ dài trả lời để tiết kiệm RAM.'}
     return {'allowed':True,'options':opts,'mode':'normal','message':'Tài nguyên trong giới hạn thiết lập.'}
 

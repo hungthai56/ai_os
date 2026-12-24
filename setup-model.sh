@@ -3,7 +3,7 @@ set -euo pipefail
 [[ $EUID == 0 ]] || exit 1
 [[ -f /etc/hung-ai/config.json ]] || exit 1
 MODEL=${1:-qwen2.5:1.5b}
-[[ $MODEL =~ ^qwen2\.5:(0\.5b|1\.5b|3b)$ ]] || exit 1
+[[ $MODEL =~ ^(qwen2\.5:(0\.5b|1\.5b|3b)|qwen3\.5:2b|qwen3:1\.7b)$ ]] || exit 1
 if ! command -v ollama >/dev/null; then
   tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
   curl -fL --retry 3 https://ollama.com/install.sh -o "$tmp"

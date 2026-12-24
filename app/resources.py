@@ -8,6 +8,8 @@ from pathlib import Path
 PROFILES = {
     'lite': {'label':'Siêu nhẹ', 'model':'qwen2.5:0.5b', 'num_ctx':1536, 'num_predict':96, 'num_thread':2, 'keep_alive':'3m'},
     'balanced': {'label':'Cân bằng', 'model':'qwen2.5:1.5b', 'num_ctx':2048, 'num_predict':128, 'num_thread':2, 'keep_alive':'5m'},
+    'agent': {'label':'Agent Qwen 3.5', 'model':'qwen3.5:2b', 'num_ctx':4096, 'num_predict':192, 'num_thread':2, 'keep_alive':'3m'},
+    'agent_lite': {'label':'Agent nhẹ Qwen 3', 'model':'qwen3:1.7b', 'num_ctx':4096, 'num_predict':192, 'num_thread':2, 'keep_alive':'3m'},
     'quality': {'label':'Chất lượng', 'model':'qwen2.5:3b', 'num_ctx':2048, 'num_predict':160, 'num_thread':2, 'keep_alive':'2m'},
 }
 
