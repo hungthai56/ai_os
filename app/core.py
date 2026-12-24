@@ -12,13 +12,14 @@ from vision import Vision, describe
 from smart_home import SmartHome
 from performance import Performance
 from voice_status import VoiceStatus
+from speaker_queue import SpeakerQueue
 from management import Management, merged_config
 from media import Media
 from media_context import reference, resolve
 import agent
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.10.2'
+VERSION='0.10.3'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -50,6 +51,7 @@ class Core:
         self.home=SmartHome(self.cfg)
         self.perf=Performance(self.directory,self.cfg)
         self.voice_status=VoiceStatus()
+        self.speaker=SpeakerQueue(os.environ.get('HUNG_SPEAKER_ONLY')=='1')
         self.management=Management(self.directory,self.cfg,self.db)
         self.media=Media(self.cfg)
         self.recent_dialogue=[]
@@ -90,7 +92,7 @@ class Core:
         with self._cache_lock: self._model_cache=None
     def status(self):
         profile=self.profile; model=PROFILES[profile]['model']; installed,loaded=self.model_status()
-        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'model_loaded':None if loaded is None else model in loaded,'performance':self.perf.status(),'voice':self.voice_status.snapshot(),'media':self.media.status(),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
+        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'model_loaded':None if loaded is None else model in loaded,'performance':self.perf.status(),'voice':self.voice_status.snapshot(),'speaker_only':self.speaker.enabled,'media':self.media.status(),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
     def set_profile(self,profile):
         if not isinstance(profile,str) or profile not in PROFILES: return {'ok':False,'error':'Chế độ không hợp lệ.'}
         if not self.lock.acquire(blocking=False): return {'ok':False,'error':'AI đang bận.'}
@@ -308,14 +310,24 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ('/api/chat','/api/stream') and isinstance(data.get('text'),str):
                 text=data['text'].strip()
                 if not 0<len(text)<=2000: raise ValueError('invalid text')
-                if self.path=='/api/chat': return self.send(self.server.core.execute(text))
+                speak=data.get('speak',True) is True and self.server.core.speaker.enabled
+                if self.path=='/api/chat':
+                    result=self.server.core.execute(text)
+                    if speak:self.server.core.speaker.put(result['answer'])
+                    return self.send(result)
                 self.send_response(200); self.send_header('Content-Type','application/x-ndjson; charset=utf-8'); self.send_header('Cache-Control','no-store'); self.send_header('Connection','close'); self.end_headers(); self.close_connection=True
                 with _stream_context(self.server.core.stream(text)) as events:
                     try:
+                        spoken=[]
                         for event in events:
+                            if speak and event.get('delta'):spoken.append(event['delta'])
+                            if speak and event.get('done'):self.server.core.speaker.put(''.join(spoken))
                             self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode()); self.wfile.flush()
                     except (BrokenPipeError,ConnectionResetError): pass
                 return
+            if self.path=='/api/speaker/take': return self.send({'text':self.server.core.speaker.take()})
+            if self.path=='/api/speaker/clear':
+                self.server.core.speaker.clear();return self.send({'ok':True})
             if self.path=='/api/media/take': return self.send({'item':self.server.core.media.take()})
             if self.path=='/api/media/ack': return self.send({'ok':self.server.core.media.ack(data.get('id'),data.get('ok'))})
             if self.path=='/api/settings':

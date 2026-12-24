@@ -12,9 +12,11 @@ def healthy():
     try:
         with urlopen('http://127.0.0.1:8765/api/health',timeout=2) as r: return r.status==200
     except OSError: return False
-def voice_preflight(env):
+def voice_preflight(env,speaker_only=False):
     try:
-        result=subprocess.run([sys.executable,str(ROOT/'app'/'voice_check.py')],cwd=ROOT,env=env,timeout=90)
+        cmd=[sys.executable,str(ROOT/'app'/'voice_check.py')]
+        if speaker_only:cmd.append('--speaker-only')
+        result=subprocess.run(cmd,cwd=ROOT,env=env,timeout=90)
         return result.returncode==0
     except (OSError,subprocess.TimeoutExpired) as exc:
         print('Voice preflight failed: '+str(exc),flush=True)
@@ -24,16 +26,21 @@ def failure_action(name):
     return 'disable' if name=='voice' else 'stop'
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--voice',action='store_true');args=p.parse_args()
+    p=argparse.ArgumentParser();mode=p.add_mutually_exclusive_group();mode.add_argument('--voice',action='store_true');mode.add_argument('--speaker-only',action='store_true');args=p.parse_args()
     if healthy(): raise SystemExit('Core already running. Close the old session before launching managed mode.')
     # Do not try to take over any existing listener; no kill by executable name.
     import socket
     with socket.socket() as s:
         if s.connect_ex(('127.0.0.1',8765))==0: raise SystemExit('Port 8765 is already occupied.')
     env={**os.environ,'HUNG_DATA':str(Path.home()/'.hung-ai-preview'),'HUNG_CONFIG':str(ROOT/'config.json')}
+    env['HUNG_SPEAKER_ONLY']='0'
     jobs={'core':[sys.executable,str(ROOT/'preview.py'),'--no-browser']}
-    if args.voice:
-        if voice_preflight(env): jobs['voice']=[sys.executable,str(ROOT/'app'/'voice.py')]
+    if args.voice or args.speaker_only:
+        if voice_preflight(env,args.speaker_only):
+            jobs['voice']=[sys.executable,str(ROOT/'app'/'voice.py')]
+            if args.speaker_only:
+                jobs['voice'].append('--speaker-only')
+                env['HUNG_SPEAKER_ONLY']='1'
         else: print('Voice unavailable. Run REPAIR-VOICE-WINDOWS.cmd, then restart. Core will remain available without microphone.',flush=True)
     children={};attempts={k:[] for k in jobs}; opened=False
     flags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=='nt' else 0

@@ -40,8 +40,26 @@ def stream_chat(text):
             if event.get('done'): done=True; break
         if not done: raise OSError('Chat stream interrupted')
 
+def run_speaker(speak,reporter):
+    """Never opens input or loads Whisper; play only completed queued replies."""
+    reporter.mark('standby')
+    while True:
+        try:
+            item=local_json(BASE+'/api/speaker/take',{},timeout=2)
+            text=item.get('text')
+            if isinstance(text,str) and text.strip():
+                reporter.mark('speaking')
+                chunks,_=split_sentence(text,True)
+                for chunk in chunks:speak(chunk)
+                reporter.mark('standby')
+            else:time.sleep(.25)
+        except (OSError,ValueError,RuntimeError) as exc:
+            print('Speaker error: '+str(exc),flush=True)
+            reporter.mark('error')
+            time.sleep(2)
+
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--devices',action='store_true'); p.add_argument('--test-speaker',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--devices',action='store_true'); p.add_argument('--test-speaker',action='store_true'); p.add_argument('--speaker-only',action='store_true'); a=p.parse_args()
     try:
         import numpy as np
         import sounddevice as sd
@@ -50,7 +68,6 @@ def main():
     if a.devices:
         from audio_probe import main as probe
         probe(); return
-    from faster_whisper import WhisperModel
     try: from piper_tts import PiperVoice
     except ImportError: from piper import PiperVoice
     cfg=config(); data=Path(os.environ.get('HUNG_DATA','/var/lib/hung-ai')); rate=16000; block=480
@@ -59,7 +76,7 @@ def main():
     silence_blocks=max(12,min(60,int(cfg.get('voice_silence_ms',650))//30))
     # Select endpoints before loading the larger models.
     try:
-        if not a.test_speaker:
+        if not (a.test_speaker or a.speaker_only):
             input_info=select(sd,'input',mic,16000)
             mic=input_info['index']; rate=input_info['selected_rate']; block=max(1,round(rate*.03))
             print(f"Microphone: [{mic}] {input_info['name']} ({rate} Hz, {input_info['channels']} ch)",flush=True)
@@ -84,6 +101,11 @@ def main():
     if a.test_speaker: speak('Xin chào, tôi là Hùng AI.'); return
     reporter=VoiceReporter(lambda state:local_json(BASE+'/api/voice/status',{'state':state},timeout=1))
     atexit.register(reporter.close)
+    if a.speaker_only:
+        print('READY — speaker only, microphone disabled. Type in the Hung AI interface.',flush=True)
+        run_speaker(speak,reporter)
+        return
+    from faster_whisper import WhisperModel
     model=WhisperModel(str(data/'models'/'whisper'),device='cpu',compute_type='int8',cpu_threads=threads)
     def record(wait):
         pre=collections.deque(maxlen=10); frames=[]; quiet=0; started=False; begin=time.monotonic(); loud=0
