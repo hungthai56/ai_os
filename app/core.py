@@ -13,9 +13,10 @@ from smart_home import SmartHome
 from performance import Performance
 from voice_status import VoiceStatus
 from management import Management, merged_config
+from media import Media
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.8.0'
+VERSION='0.9.0'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -48,6 +49,7 @@ class Core:
         self.perf=Performance(self.directory,self.cfg)
         self.voice_status=VoiceStatus()
         self.management=Management(self.directory,self.cfg,self.db)
+        self.media=Media(self.cfg)
         self._model_cache=None; self._cache_lock=threading.Lock()
         self.profile=next((k for k,p in PROFILES.items() if p['model']==self.cfg.get('model')), 'balanced')
         with self.connect() as c:
@@ -82,7 +84,7 @@ class Core:
         with self._cache_lock: self._model_cache=None
     def status(self):
         profile=self.profile; model=PROFILES[profile]['model']; installed,loaded=self.model_status()
-        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'model_loaded':None if loaded is None else model in loaded,'performance':self.perf.status(),'voice':self.voice_status.snapshot(),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
+        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'model_loaded':None if loaded is None else model in loaded,'performance':self.perf.status(),'voice':self.voice_status.snapshot(),'media':self.media.status(),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
     def set_profile(self,profile):
         if not isinstance(profile,str) or profile not in PROFILES: return {'ok':False,'error':'Chế độ không hợp lệ.'}
         if not self.lock.acquire(blocking=False): return {'ok':False,'error':'AI đang bận.'}
@@ -162,6 +164,8 @@ class Core:
         if s in ('nhin toi','nhin xem','quan sat phong','kiem tra camera','kiem tra webcam','co ai truoc camera khong','co ai trong phong khong','ban co thay toi khong','camera thay gi','phong co toi khong','phong co sang khong'):
             return describe(self.vision.capture())
         result=self.home.route(s)
+        if result: return result
+        result=self.media.route(text)
         if result: return result
         result=desktop(s,self.cfg.get('desktop_actions',False))
         if result: return result
@@ -264,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                             self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode()); self.wfile.flush()
                     except (BrokenPipeError,ConnectionResetError): pass
                 return
+            if self.path=='/api/media/take': return self.send({'item':self.server.core.media.take()})
+            if self.path=='/api/media/ack': return self.send({'ok':self.server.core.media.ack(data.get('id'),data.get('ok'))})
             if self.path=='/api/settings':
                 result=self.server.core.management.save(data.get('values')); return self.send(result,200 if result['ok'] else 400)
             if self.path=='/api/audio/devices':

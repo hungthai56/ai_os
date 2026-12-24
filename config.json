@@ -15,5 +15,6 @@
     "url": "",
     "entities": {}
   },
-  "adaptive_performance": true
+  "adaptive_performance": true,
+  "media_actions": true
 }

@@ -1,4 +1,4 @@
-# HUNG AI OS v0.8.0-alpha — System Management
+# HUNG AI OS v0.9.0-alpha — Action & Recovery
 
 Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha 0.1; giữ API chat, ghi chú, lịch sử, nhắc việc và thêm hội thoại giọng nói từng câu. Chưa phải bản ISO chính thức.
 
@@ -67,3 +67,6 @@ Live ISO v0.7: builder bổ sung GUI kiosk và nhận diện tên Hung AI ở co
 Nút Kiểm tra thiết bị âm thanh chỉ liệt kê thiết bị qua PortAudio, không mở microphone hoặc phát âm thanh. Camera vẫn opt-in ở tab Camera. Tab Thiết lập có trạng thái Core/Voice/model/camera/Smart Home, số lượng bản ghi SQLite và mã sự kiện gần đây trong RAM (không có transcript/token). Không thay thế log hệ thống đầy đủ.
 Sao lưu: Tạo bản sao lưu sử dụng SQLite online backup và quick_check, lưu thư mục backups trong data; tải xuống thủ công. Bản sao chứa DB riêng tư, không chứa model, token hoặc config. Tối đa 30 bản, không tự xóa. Chưa có restore trên UI; sẽ làm ở v0.9. Tất cả thao tác qua localhost, phù hợp máy cá nhân tin cậy.
 Windows tùy chọn START-MANAGED-WINDOWS.cmd: đóng các cửa sổ Core/Voice cũ trước; hỏi có bật microphone không, sau đó giám sát tiến trình con do chính nó khởi chạy, thử lại khi thoát bất thường hoặc thoát thường, tối đa 3 lần khởi chạy/120 giây trước khi dừng. Ctrl+C dừng supervisor và các tiến trình con. Không cài Windows service, không giết ứng dụng khác, không tự bật khi đăng nhập, không phát hiện tiến trình bị treo. Nếu Voice chưa cài, chọn N. Debian tiếp tục systemd Restart=on-failure. ISO v0.8 vẫn Live kiosk thử nghiệm, chưa có trình cài.
+
+## v0.9 — mở web và tìm nhạc
+Đóng Core/Voice, git pull origin main, START-MANAGED-WINDOWS.cmd. Lệnh "Mở YouTube", "Mở YouTube và tìm Nơi này có anh", "Tìm nhạc Sơn Tùng trên YouTube", "Mở bài hát ...", "Cho tôi nghe nhạc ...", "Tìm kiếm trên Google ..." chạy trực tiếp không cần Qwen. media_actions mặc định true, độc lập desktop_actions, tắt tại Thiết lập rồi restart. Chỉ gửi tên tìm kiếm tới YouTube/Google khi yêu cầu, cần Internet. Windows mở trình duyệt mặc định; Linux kiosk chuyển yêu cầu một lần qua worker phiên đồ họa (cập nhật kiosk script trên Debian bằng setup-kiosk.sh nếu đã cài bản cũ). Giao diện có liên kết kết quả nếu trình duyệt không mở. Chỉ mở trang kết quả, chưa tự chọn/phát video, chưa điều khiển dừng/âm lượng và chưa xác nhận trang đã tải. Không cài API key, không chạy shell do LLM sinh. Chưa đo nhận diện giọng nói tên ca sĩ trên laptop. Lệnh theo mẫu tiếng Việt, chưa hiểu mọi cách diễn đạt.

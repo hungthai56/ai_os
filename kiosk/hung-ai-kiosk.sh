@@ -10,7 +10,9 @@ xset dpms 0 0 900 || true
 openbox &
 wm=$!
 profile=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/hung-ai-browser.XXXXXX")
-cleanup() { kill "$wm" 2>/dev/null || true; rm -rf -- "$profile"; }
+python3 /opt/hung-ai/app/kiosk_media.py "$profile" &
+media_pid=$!
+cleanup() { kill "$media_pid" "$wm" 2>/dev/null || true; wait "$media_pid" 2>/dev/null || true; rm -rf -- "$profile"; }
 trap cleanup EXIT
 trap 'exit 0' HUP INT TERM
 while :; do

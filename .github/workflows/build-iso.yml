@@ -10,6 +10,6 @@ jobs:
         run: docker run --rm --privileged -v "$GITHUB_WORKSPACE:/src" debian:13 bash /src/iso/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: HungAI-OS-v0.8-live-amd64
+          name: HungAI-OS-v0.9-live-amd64
           path: dist/
           if-no-files-found: error

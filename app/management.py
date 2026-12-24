@@ -13,11 +13,11 @@ import time
 import uuid
 from pathlib import Path
 
-DEFAULTS={'input_device':None,'output_device':None,'camera_index':0,'voice_threshold':0.015,'stt_threads':2,'followup_seconds':20,'voice_silence_ms':650,'save_history':True,'adaptive_performance':True,'desktop_actions':False}
+DEFAULTS={'input_device':None,'output_device':None,'camera_index':0,'voice_threshold':0.015,'stt_threads':2,'followup_seconds':20,'voice_silence_ms':650,'save_history':True,'adaptive_performance':True,'desktop_actions':False,'media_actions':True}
 def validate(values):
     if not isinstance(values,dict) or set(values)-set(DEFAULTS): raise ValueError('Thiết lập không được hỗ trợ.')
     for k,v in values.items():
-        if k in ('save_history','adaptive_performance','desktop_actions'):
+        if k in ('save_history','adaptive_performance','desktop_actions','media_actions'):
             if type(v) is not bool: raise ValueError(k+' phải là boolean.')
         elif k in ('input_device','output_device'):
             if v is not None and (type(v) is not int or not 0<=v<=255): raise ValueError(k+' không hợp lệ.')
