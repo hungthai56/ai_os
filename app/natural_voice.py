@@ -11,6 +11,7 @@ import time
 import wave
 
 from voice_presets import ENGINES,NANO_VOICES
+from nano_process import NanoProcess
 STYLES={
     'sweet':'Diễn đạt nhẹ nhàng, ấm áp, tự nhiên như đang trò chuyện; không nịnh, không dùng emoji hoặc ký hiệu phức tạp.',
     'friendly':'Diễn đạt thân thiện, vui vẻ, tự nhiên; dùng câu ngắn dễ nghe.',
@@ -81,7 +82,7 @@ def failure_code(exc,engine):
 class NaturalVoice:
     def __init__(self,cfg,data,np,log=print):
         self.data=Path(data);self.np=np;self.log=log;self.piper=None
-        self.engine=None;self.speed=1.;self.consent=False
+        self.engine=None;self.speed=1.;self.consent=False;self.nano_worker=None
         self.failed=False;self.retry_after=0;self.actual=None;self.reason=''
         self.configure(cfg)
     def configure(self,cfg):
@@ -90,6 +91,7 @@ class NaturalVoice:
         consent=cfg.get('tts_online_consent') is True
         if engine not in ENGINES:raise VoiceUnavailable('Invalid voice engine')
         if (engine,speed,consent)!=(self.engine,self.speed,self.consent):
+            if engine not in NANO_VOICES:self.close()
             self.engine=engine;self.speed=speed;self.consent=consent
             self.failed=False;self.retry_after=0;self.actual=None;self.reason=''
             self.log('TTS selected: '+engine)
@@ -112,12 +114,13 @@ class NaturalVoice:
         root=Path(__file__).resolve().parents[1]
         python=root/'.venv-vieneu'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
         if not python.is_file():raise ValueError('Run SETUP-VIENEU-WINDOWS.cmd first')
-        # Never send conversation text to a model download endpoint.
-        env={**os.environ,'HF_HUB_OFFLINE':'1','OMP_NUM_THREADS':'2','OPENBLAS_NUM_THREADS':'2','PYTHONIOENCODING':'utf-8'}
-        result=subprocess.run([str(python),str(Path(__file__).with_name('vieneu_worker.py'))],
-            input=json.dumps({'text':text,'speed':self.speed,'voice':NANO_VOICES[self.engine]},ensure_ascii=False),encoding='utf-8',capture_output=True,env=env,timeout=120)
-        if result.returncode:raise ValueError('VieNeu failed; check setup/cache')
-        return read_wav(base64.b64decode(result.stdout.strip(),validate=True),self.np)
+        if self.nano_worker is None:self.nano_worker=NanoProcess(python,Path(__file__).with_name('vieneu_worker.py'))
+        encoded=self.nano_worker.synthesize(text,NANO_VOICES[self.engine],self.speed)
+        return read_wav(base64.b64decode(encoded,validate=True),self.np)
+    def release_idle(self):
+        if self.nano_worker:self.nano_worker.release_idle()
+    def close(self):
+        if self.nano_worker:self.nano_worker.close();self.nano_worker=None
     def synthesize(self,text,strict=False):
         self.actual=None
         if self.engine=='piper':

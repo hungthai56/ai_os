@@ -58,14 +58,16 @@ def play_queued(speak,reporter,preview=None):
     reporter.mark('standby')
     return True
 
-def run_speaker(speak,reporter,preview=None,reminders=False):
+def run_speaker(speak,reporter,preview=None,reminders=False,on_idle=None):
     """Never opens input or loads Whisper. Consume streamed sentences as available."""
     alerts=ReminderSpeaker()
     reporter.mark('standby')
     while True:
         try:
             if reminders:alerts.poll(speak,reporter)
-            if not play_queued(speak,reporter,preview):time.sleep(.15)
+            if not play_queued(speak,reporter,preview):
+                if on_idle:on_idle()
+                time.sleep(.15)
         except (OSError,ValueError,RuntimeError) as exc:
             print('Speaker error: '+str(exc),flush=True)
             reporter.mark('error')
@@ -100,6 +102,7 @@ def main():
         print('Core can still be used with the keyboard. Run AUDIO-DEVICES.cmd.',flush=True)
         raise SystemExit(2) from None
     tts=NaturalVoice(cfg,data,np,log=lambda msg:print(msg,flush=True))
+    atexit.register(tts.close)
     print('TTS engine: '+str(tts.engine)+' (voice locked; no automatic substitution)',flush=True)
     def publish_tts():
         status=tts.status()
@@ -134,7 +137,7 @@ def main():
     atexit.register(reporter.close)
     if a.speaker_only:
         print('READY — speaker only, microphone disabled. Type in the Hung AI interface.',flush=True)
-        run_speaker(speak,reporter,preview=lambda text:speak(text,strict=True),reminders=True)
+        run_speaker(speak,reporter,preview=lambda text:speak(text,strict=True),reminders=True,on_idle=tts.release_idle)
         return
     from faster_whisper import WhisperModel
     model=WhisperModel(str(data/'models'/'whisper'),device='cpu',compute_type='int8',cpu_threads=threads)
@@ -169,6 +172,7 @@ def main():
             alerts.poll(speak,reporter)
             # Keyboard input and voice input share a single playback process.
             if play_queued(speak,reporter,lambda text:speak(text,strict=True)):continue
+            tts.release_idle()
             active=time.monotonic()<active_until
             reporter.mark('followup' if active else 'standby')
             text=record(2 if not active else max(1,min(5,active_until-time.monotonic())))

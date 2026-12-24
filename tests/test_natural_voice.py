@@ -63,9 +63,11 @@ class NaturalVoiceTests(unittest.TestCase):
             for engine,label in NANO_VOICES.items():
                 voice.configure({'tts_engine':engine})
                 self.assertEqual(validate({'tts_engine':engine})['tts_engine'],engine)
-                with patch('natural_voice.Path.is_file',return_value=True),patch('natural_voice.subprocess.run',return_value=Mock(returncode=0,stdout='YQ==')) as run,patch('natural_voice.read_wav',return_value='audio'):
+                with patch('natural_voice.Path.is_file',return_value=True),patch('natural_voice.NanoProcess') as factory,patch('natural_voice.read_wav',return_value='audio'):
+                    voice.nano_worker=None
+                    factory.return_value.synthesize.return_value='YQ=='
                     self.assertEqual(voice.synthesize('Xin chào'),'audio')
-                    self.assertEqual(json.loads(run.call_args.kwargs['input'])['voice'],label)
+                    self.assertEqual(factory.return_value.synthesize.call_args.args[1],label)
                     self.assertEqual(voice.actual,engine)
     def test_intermittent_online_never_piper(self):
         with tempfile.TemporaryDirectory() as d:

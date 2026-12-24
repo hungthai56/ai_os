@@ -44,7 +44,7 @@ def parse(text,now):
                 h=h%12
             elif period in ('chieu','toi','dem','pm','trua'):
                 if not 1<=h<=12:return ('error','Giờ buổi chiều hoặc tối không hợp lệ.',None)
-                h=h%12+12
+                h=(h%12 if period=='dem' and (h<=5 or h==12) else h%12+12)
         elif m['sep']!=':' and 1<=h<=12:
             return ('error','Bạn muốn nhắc vào buổi sáng hay chiều/tối? Ví dụ: 4h10 chiều hoặc 16:10.',None)
         days=list(DAY.finditer(b))

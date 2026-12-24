@@ -22,7 +22,7 @@ from media_context import reference, resolve
 import agent
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.12.0'
+VERSION='0.12.1'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -189,20 +189,21 @@ class Core:
             if previous and previous[1].startswith('Bạn muốn tôi nhắc vào lúc nào?'):
                 prior=reminder_intent.parse(previous[0],now)
                 if prior and prior[0]=='missing_time' and prior[1]:
-                    candidate=reminder_intent.parse('Nhắc tôi '+prior[1]+' '+text,now)
-                    if candidate and candidate[0]=='create':result=candidate
+                    time_only=reminder_intent.parse('Nhắc tôi kiểm tra '+text,now)
+                    if time_only and time_only[0]=='create' and time_only[1]=='kiểm tra':
+                        result=('create',prior[1],time_only[2])
             elif previous and previous[1].startswith('Bạn muốn tôi nhắc việc gì?'):
                 prior=reminder_intent.parse(previous[0],now)
-                if prior and prior[0]=='missing_task' and prior[2] and prior[2]>now and len(text)<=300 and not text.endswith('?'):
-                    # Only accept a short explicit task response after a question.
-                    if not re.search(r'\b(?:khong|huy|thoi|dung|bo qua)\b',norm(text)):result=('create',text.strip(),prior[2])
+                m=re.match(r'^(?:viec|noi dung)\s*[:,-]?\s+(.+)$',norm(text))
+                if m and prior and prior[0]=='missing_task' and prior[2] and prior[2]>now:
+                    result=('create',text[m.start(1):].strip()[:300],prior[2])
         if result is None:return None
         kind,value,due=result
         if kind=='list':
             rows=self.upcoming()
             return 'action','Các lời nhắc chưa hoàn thành: '+ '; '.join(f"{r['text']} lúc {dt.datetime.fromtimestamp(r['due']):%H:%M %d/%m/%Y}" for r in rows) if rows else 'Bạn chưa có lời nhắc nào.'
         if kind=='missing_time':return 'clarification','Bạn muốn tôi nhắc vào lúc nào? Ví dụ: 16:10 hôm nay hoặc sau 10 phút.'
-        if kind=='missing_task':return 'clarification','Bạn muốn tôi nhắc việc gì?'
+        if kind=='missing_task':return 'clarification','Bạn muốn tôi nhắc việc gì? Ví dụ: Việc uống nước.'
         if kind=='error':return 'clarification',value
         timestamp=int(due.timestamp())
         with self.connect() as c:c.execute('INSERT INTO reminders(text,due) VALUES (?,?)',(value,timestamp))

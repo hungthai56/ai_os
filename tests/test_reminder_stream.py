@@ -18,6 +18,7 @@ class ReminderTests(unittest.TestCase):
             self.assertEqual((kind,task,due.hour,due.minute),('create','uống nước',16,10),phrase)
         self.assertEqual(parse('Nhắc tôi uống nước lúc 7h sáng ngày mai',NOW)[2].day,25)
         self.assertEqual(parse('Nhắc tôi uống nước lúc 7h sáng',NOW)[2].day,25)
+        self.assertEqual(parse('Nhắc tôi uống nước lúc 12h đêm',NOW)[2].hour,0)
     def test_relative_and_ambiguity(self):
         self.assertEqual(parse('Nhắc tôi sau 1 phút uống nước',NOW)[2],NOW+dt.timedelta(minutes=1))
         self.assertEqual(parse('Nhắc tôi uống nước sau 2 giờ',NOW)[2],NOW+dt.timedelta(hours=2))
