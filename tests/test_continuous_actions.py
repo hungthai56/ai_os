@@ -49,7 +49,8 @@ class ContinuousActionsTests(unittest.TestCase):
             with patch('media.os.name','nt'),patch('media.webbrowser.open_new_tab',return_value=True) as browser:
                 self.assertEqual(core.execute('Tìm giúp tôi bài nhạc buồn')['kind'],'action')
                 self.assertEqual(self.query(browser),'bài nhạc buồn')
-                restarted=Core(tmp,chat=lambda _:self.fail('no inference'))
+            restarted=Core(tmp,chat=lambda _:self.fail('no inference'))
+            with patch('media.os.name','nt'),patch('media.webbrowser.open_new_tab',return_value=True) as browser:
                 self.assertEqual(restarted.execute('Mở bài đó')['kind'],'action')
                 self.assertEqual(self.query(browser),'bài nhạc buồn')
             with core.connect() as c:self.assertEqual(c.execute('SELECT count(*) FROM history').fetchone()[0],2)
