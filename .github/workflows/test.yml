@@ -14,7 +14,7 @@ jobs:
       - run: python -m compileall -q app preview.py
       - run: python -m unittest discover -s tests -v
       - if: runner.os == 'Linux'
-        run: for f in install.sh setup-model.sh setup-voice.sh setup-vision.sh iso/build.sh; do bash -n "$f" || exit 1; done
+        run: for f in install.sh setup-model.sh setup-voice.sh setup-vision.sh setup-kiosk.sh disable-kiosk.sh kiosk/install-files.sh kiosk/hung-ai-kiosk.sh kiosk/hung-ai-audio-devices.sh iso/build.sh; do bash -n "$f" || exit 1; done
   vision:
     runs-on: ubuntu-latest
     steps:

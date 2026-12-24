@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hung AI OS
+Comment=Local AI kiosk session
+Exec=/usr/local/bin/hung-ai-kiosk
+Type=Application
+DesktopNames=HungAI

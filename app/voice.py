@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Offline half-duplex voice with streamed sentence playback."""
-import argparse, collections, io, json, os, re, time, wave, logging, unicodedata
+import argparse, atexit, collections, io, json, os, re, time, wave, logging, unicodedata
 from pathlib import Path
 from urllib.request import Request, urlopen
 from core import config,norm,local_json
 from speech_pipeline import play_stream
+from voice_status import VoiceReporter
 
 BASE='http://127.0.0.1:8765'
 WAKE=re.compile(r'\b(?:hey\s+)?hung\s*(?:ai|a i|ay)(?:\s+oi)?\b')
@@ -59,6 +60,8 @@ def main():
             audio=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16)
             sd.play(audio,f.getframerate(),device=speaker,blocking=True)
     if a.test_speaker: speak('Xin chào, tôi là Hùng AI.'); return
+    reporter=VoiceReporter(lambda state:local_json(BASE+'/api/voice/status',{'state':state},timeout=1))
+    atexit.register(reporter.close)
     sd.check_input_settings(device=mic,channels=1,dtype='float32',samplerate=rate)
     model=WhisperModel(str(data/'models'/'whisper'),device='cpu',compute_type='int8',cpu_threads=threads)
     def record(wait):
@@ -70,12 +73,13 @@ def main():
                 if not started:
                     pre.append(frame)
                     loud=loud+1 if rms>=threshold else 0
-                    if loud>=3: started=True; frames=list(pre)
+                    if loud>=3:
+                        started=True; frames=list(pre); reporter.mark('listening')
                 else:
                     frames.append(frame); quiet=quiet+1 if rms<threshold else 0
                     if quiet>=silence_blocks: break
         if not started or len(frames)<12: return ''
-        begin=time.monotonic()
+        reporter.mark('transcribing'); begin=time.monotonic()
         segments,_=model.transcribe(np.concatenate(frames),language='vi',beam_size=1,vad_filter=True,condition_on_previous_text=False)
         result=' '.join(s.text.strip() for s in segments).strip()
         logging.info('STT %.2fs',time.monotonic()-begin)
@@ -83,11 +87,14 @@ def main():
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(message)s')
     logging.info('READY — microphone local, half-duplex. Ctrl+C stops.')
     active_until=0
+    def say(text):
+        reporter.mark('speaking'); speak(text)
     while True:
         try:
             for r in local_json(BASE+'/api/reminders'):
-                speak('Nhắc việc: '+r['text']); local_json(BASE+'/api/ack',{'id':r['id']})
+                say('Nhắc việc: '+r['text']); local_json(BASE+'/api/ack',{'id':r['id']})
             active=time.monotonic()<active_until
+            reporter.mark('followup' if active else 'standby')
             text=record(2 if not active else max(1,min(5,active_until-time.monotonic())))
             if not text: continue
             command=wake_command(text)
@@ -95,15 +102,15 @@ def main():
                 if not active: continue
                 command=text
             if not command:
-                logging.info('WAKE'); speak('Tôi đang nghe.'); active_until=time.monotonic()+followup; continue
+                logging.info('WAKE'); say('Tôi đang nghe.'); active_until=time.monotonic()+followup; continue
             if norm(command).strip(' .!?') in ('tam biet','dung nghe','thoi duoc roi','ngung nghe','khong can nua'):
-                active_until=0; speak('Vâng.'); continue
-            logging.info('THINKING'); started=time.monotonic()
-            play_stream(stream_chat(command),speak,split_sentence,on_first=lambda:logging.info('FIRST SPEECH QUEUED %.2fs',time.monotonic()-started))
+                active_until=0; say('Vâng.'); continue
+            logging.info('THINKING'); reporter.mark('thinking'); started=time.monotonic()
+            play_stream(stream_chat(command),say,split_sentence,on_first=lambda:logging.info('FIRST SPEECH QUEUED %.2fs',time.monotonic()-started))
             logging.info('RESPONSE INCLUDING PLAYBACK %.2fs',time.monotonic()-started)
             active_until=time.monotonic()+followup; logging.info('FOLLOWUP')
         except (OSError,ValueError,RuntimeError,sd.PortAudioError) as e:
-            logging.warning('Voice I/O: %s',e); active_until=0; time.sleep(3)
+            logging.warning('Voice I/O: %s',e); reporter.mark('error'); active_until=0; time.sleep(3)
 if __name__=='__main__':
     try: main()
     except KeyboardInterrupt: print('Microphone stopped.')

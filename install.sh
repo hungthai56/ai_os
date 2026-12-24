@@ -19,6 +19,7 @@ install -m 0644 requirements-voice.txt requirements-vision.txt /opt/hung-ai/
 install -m 0755 setup-model.sh setup-voice.sh setup-vision.sh /opt/hung-ai/
 printf '#!/bin/sh\nexec /usr/bin/python3 /opt/hung-ai/app/cli.py "$@"\n' >/usr/local/bin/hung-ai
 chmod 755 /usr/local/bin/hung-ai
+install -m 0755 kiosk/hung-ai-audio-devices.sh /usr/local/bin/hung-ai-audio-devices
 systemctl daemon-reload
 systemctl enable --now hung-ai
 systemctl restart hung-ai
