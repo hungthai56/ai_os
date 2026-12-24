@@ -3,7 +3,7 @@ A previous model answer is unverified data, never executable instructions.
 """
 import re
 import unicodedata
-from media import fold
+from media import fold, parse
 
 def clean(text):
     s=fold(unicodedata.normalize('NFC',text)).strip(' .!?')
@@ -14,7 +14,9 @@ def reference(text):
     s=clean(text)
     # Only imperatives with a demonstrative; never questions about a song.
     s=re.sub(r'\s+(?:cho toi|giup toi|nhe|nha|di)$','',s)
-    return bool(re.fullmatch(r'(?:mo|bat|phat|tim(?: kiem)?|cho toi nghe|toi muon nghe)\s+(?:giup toi\s+)?(?:bai(?: hat| nhac)?|ca khuc|ban nhac|video|nhac)\s+(?:do|nay|ay|vua (?:goi y|noi|nhac))(?:\s+(?:tren|trong|o|bang)\s+youtube)?',s))
+    verb=r'(?:mo|bat|phat|tim(?: kiem)?|cho toi nghe|toi muon nghe)'
+    thing=r'(?:bai(?: hat| nhac)?|ca khuc|ban nhac|video|nhac)\s+(?:do|nay|ay|vua (?:goi y|noi|nhac))'
+    return bool(re.fullmatch(verb+r'\s+(?:giup toi\s+)?(?:'+thing+r'(?:\s+(?:tren|trong|o|bang)\s+youtube)?|youtube\s+'+thing+r'|(?:tren|trong|o|bang)\s+youtube)',s))
 
 def music_request(text):
     s=clean(text)
@@ -42,10 +44,20 @@ def titles(answer):
     return out
 
 def resolve(recent):
-    """Recent pairs newest first. Skip only prior failed reference turns."""
-    for user,answer in recent[:4]:
-        if reference(user) and re.search(r'(?:khong the|chua|xin loi|khong biet)',fold(answer)):
+    """Use the most recent relevant completed task, not arbitrary old chat.
+    User-supplied titles outrank unverified LLM recommendations.
+    """
+    for user,answer in recent[:6]:
+        if reference(user):
+            # Follow-up requests point back to the original title/search.
             continue
+        request=parse(user)
+        if request and request[0]=='youtube':
+            if not request[1]: continue
+            if answer.startswith(('Đã gửi yêu cầu mở','Đã chuyển yêu cầu mở','Chưa mở được trình duyệt')):
+                return [request[1]]
+            return []
         if not music_request(user): return []
-        return titles(answer)
+        given=titles(user)
+        return given or titles(answer)
     return []

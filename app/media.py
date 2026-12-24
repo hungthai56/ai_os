@@ -29,8 +29,11 @@ def parse(text):
         return ('google','')
     patterns=[
         (r'(?:mo youtube (?:va )?tim(?: kiem)?|tim(?: kiem)?(?: nhac| bai hat| video)? tren youtube|tim(?: kiem)? youtube)\s+(.+)','youtube'),
+        (r'(?:mo|vao|bat|phat)\s+(?:giup toi\s+)?(?:trang\s+)?youtube\s+(?:bai(?: hat| nhac)?\s+|ca khuc\s+|video\s+|nhac\s+)?(.+)','youtube'),
+        (r'(?:tim(?: kiem)?|mo|bat|phat)\s+giup toi\s+((?:bai nhac|bai hat|ca khuc|nhac|video)(?:\s+.+)?)','youtube'),
+        (r'(?:mo|bat|phat)\s+bai\s+(.+)','youtube'),
         (r'(?:tim(?: kiem)?(?: nhac| bai hat| video)?|mo|bat|phat|cho toi nghe|toi muon nghe)\s+(?:giup toi\s+)?(.+?)\s+(?:tren|trong|o|bang) youtube','youtube'),
-        (r'(?:mo|bat|phat|tim(?: kiem)?)\s+(?:nhac|bai hat|ca khuc)(?:\s+(.+))?','youtube'),
+        (r'(?:mo|bat|phat|tim(?: kiem)?)\s+(?:nhac|bai hat|bai nhac|ca khuc)(?:\s+(.+))?','youtube'),
         (r'(?:cho toi nghe|toi muon nghe|nghe nhac)(?:\s+(.+))?','youtube'),
         (r'(?:tim(?: kiem)? tren google|tim(?: kiem)? google)\s+(.+)','google'),
     ]
@@ -45,6 +48,9 @@ def parse(text):
             while end<len(original) and unicodedata.combining(original[end]): end+=1
             query=original[mapping[a]:end].strip()
             query=re.sub(r'\s+(?:nhé|nha|đi|giúp tôi)$','',query,flags=re.I).strip()
+            # Strip balanced title delimiters, not accents or internal punctuation.
+            if len(query)>=2 and (query[0],query[-1]) in {('"','"'),('“','”'),('‘','’'),("'","'"),('«','»')}:
+                query=query[1:-1].strip()
         return site,query or ('nhạc' if site=='youtube' else '')
     return None
 
@@ -85,7 +91,7 @@ class Media:
         name='YouTube' if site=='youtube' else 'Google'
         with self.lock:
             self.seq+=1
-            self.last={'id':self.seq,'url':url,'label':name+(': '+query if query else '')}
+            self.last={'id':self.seq,'site':site,'query':query,'url':url,'label':name+(': '+query if query else '')}
             if os.name=='nt':
                 try: launched=webbrowser.open_new_tab(url)
                 except (OSError,ValueError,webbrowser.Error): launched=False

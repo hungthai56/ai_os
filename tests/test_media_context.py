@@ -15,9 +15,9 @@ class ContextTests(unittest.TestCase):
             core=Core(tmp,chat=lambda _:'Bạn có thể muốn nghe bài "Bài Ca Đẹp" của nhạc sĩ Nguyễn Trí Hiếu. Đây là một bài hát rất buồn.')
             with patch('media.os.name','nt'),patch('media.webbrowser.open_new_tab',return_value=True) as browser:
                 core.execute('Mở YouTube')
-                self.assertEqual(core.execute('tìm giúp tôi bài nhạc buồn')['kind'],'chat')
+                self.assertEqual(core.execute('tìm giúp tôi bài nhạc buồn')['kind'],'action')
                 self.assertEqual(core.execute('Ok mở bài đó trong youtube cho tôi')['kind'],'action')
-                self.assertEqual(self.query(browser),'Bài Ca Đẹp')
+                self.assertEqual(self.query(browser),'bài nhạc buồn')
     def test_recover_from_old_refusal(self):
         with tempfile.TemporaryDirectory() as tmp:
             old=Core(tmp)

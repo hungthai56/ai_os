@@ -1,4 +1,4 @@
-# HUNG AI OS v0.9.1-alpha — Contextual Actions
+# HUNG AI OS v0.9.2-alpha — Continuous Actions
 
 Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha 0.1; giữ API chat, ghi chú, lịch sử, nhắc việc và thêm hội thoại giọng nói từng câu. Chưa phải bản ISO chính thức.
 
@@ -78,3 +78,6 @@ BACKUP-SETTINGS-WINDOWS.cmd lưu các thiết lập cá nhân đã ghi ngoài Gi
 
 ### v0.9.1 — sửa lỗi "mở bài đó"
 Lỗi tái hiện: mở YouTube → hỏi gợi ý nhạc buồn → "Ok mở bài đó trong youtube cho tôi". Core trước đây không nhận đại từ tham chiếu. Bản này lấy tên bài được đánh dấu trong câu trả lời gần nhất, giữ dấu tiếng Việt, mở kết quả YouTube trực tiếp; nếu có nhiều bài hoặc chưa xác định được tên thì hỏi lại thay vì gửi từ "bài đó" đi tìm. Hỗ trợ các câu "Mở bài đó", "Phát bài đó", "Mở bài đó trong YouTube cho tôi". Có thể xử lý lại lịch sử lỗi trước bản cập nhật khi lưu hội thoại đang bật. Nếu tắt lưu hội thoại, chỉ giữ tối đa 4 lượt chat trong RAM của phiên hiện tại; không đọc lịch sử cũ để suy luận. Tên bài do AI gợi ý chưa được xác minh tồn tại; chỉ tìm theo tên, không tự khẳng định đúng ca sĩ/video. Lệnh phát hiện tại mở trang kết quả chứ chưa tự bấm phát. Không cần model hoặc thư viện mới. Cập nhật bằng git pull và restart.
+
+### v0.9.2 — hội thoại và thao tác liền mạch
+Sửa đúng lệnh trong ảnh: "mở youtube bài “Một bước yêu vạn dặm đau”". Hỗ trợ đặt YouTube trước/sau tên bài, bỏ cặp ngoặc tên bài, giữ dấu. "Tìm giúp tôi bài nhạc buồn" mở kết quả tìm kiếm thật, không dùng Qwen để đoán tên bài; nếu muốn AI gợi ý thì nói "Gợi ý một bài nhạc buồn". "Mở YouTube bài đó", "Mở trên YouTube" dùng ngữ cảnh gần nhất. Tên bài người dùng nêu rõ được ưu tiên hơn tên mô hình tự sinh. Core đưa cả thao tác và phản hồi thực thi vào 6 lượt gần nhất; nếu bật lưu lịch sử thì lưu cùng SQLite (100 lượt tối đa), nếu tắt chỉ giữ trong RAM. Chuyển sang chủ đề khác sẽ yêu cầu làm rõ thay vì mở bài cũ. Giao diện cập nhật trạng thái sau mỗi lượt. Các mẫu câu vẫn có giới hạn; chưa tự chọn video/phát nhạc, chưa đọc/kiểm chứng kết quả web hoặc tự lập kế hoạch nhiều công cụ. Không thêm dependency. Pull và restart Core/Voice.
