@@ -99,3 +99,6 @@ Optional SETUP-VIENEU-WINDOWS.cmd installs pinned vieneu 3.5.4 in separate .venv
 
 ### v0.11.1 — sửa chuyển giọng trực tiếp
 TTS đọc lại cấu hình trước mỗi đoạn phát; đổi giọng/tốc độ không cần khởi động lại. Thiết lập > Lưu giọng và nghe thử lưu riêng bốn trường TTS và gửi mẫu vào hàng đợi Speaker Only. Nghe thử không dùng Piper dự phòng nếu giọng đã chọn lỗi; xem dòng Đã chọn / Lần phát gần nhất / lý do trong Thiết lập. Câu trả lời bình thường vẫn có fallback rõ ràng, thử lại sau 30 giây hoặc ngay khi đổi cấu hình. Nếu thiếu package, chạy SETUP-NATURAL-VOICE-WINDOWS.cmd; nếu chọn Nano, chạy SETUP-VIENEU-WINDOWS.cmd. Giọng online vẫn cần đồng ý gửi văn bản. Thay đổi audio device, microphone và các thiết lập không phải TTS vẫn cần restart. CI giả lập chuyển giọng; chưa xác nhận âm thanh thật hoặc dịch vụ online.
+
+### v0.11.2 — Clean Workspace
+Giao diện HTML/CSS thuần với thanh điều hướng, chat rộng hơn, Giọng nói riêng, hiệu năng chia RAM/CPU/model, Thiết lập chia quyền, sao lưu và chẩn đoán. Lưu riêng nhóm TTS, thiết bị âm thanh và thiết lập hệ thống; nghe thử lưu riêng giọng. Không thay đổi backend TTS, model hay dữ liệu. Không tải font/icon từ mạng. Desktop/mobile responsive; các phần nâng cao thu gọn. Cập nhật và Ctrl+F5.
