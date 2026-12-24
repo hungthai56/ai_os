@@ -1,4 +1,5 @@
 """Local settings, consistent backups and privacy-preserving diagnostics."""
+from contextlib import closing
 import datetime as dt
 import json
 import math
@@ -121,7 +122,7 @@ class Management:
         with self.lock:
             counts={}
             try:
-                with sqlite3.connect(self.db,timeout=3) as c:
+                with closing(sqlite3.connect(self.db,timeout=3)) as c:
                     for table in ('notes','history','reminders'):
                         counts[table]=c.execute('SELECT count(*) FROM '+table).fetchone()[0]
                 size=self.db.stat().st_size

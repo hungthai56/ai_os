@@ -1,5 +1,6 @@
 import sys,tempfile,unittest,sqlite3,threading,json
 from pathlib import Path
+from contextlib import closing
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
@@ -26,7 +27,7 @@ class ManagementTests(unittest.TestCase):
             c=Core(tmp);c.execute('Ghi nhớ: tưới cây')
             r=c.management.backup();self.assertTrue(r['ok'])
             p=c.management.backup_path(r['name'])
-            with sqlite3.connect(p) as conn:
+            with closing(sqlite3.connect(p)) as conn:
                 self.assertEqual(conn.execute('PRAGMA quick_check').fetchone()[0],'ok')
                 self.assertIn('tưới cây',conn.execute('SELECT text FROM notes').fetchone()[0])
             self.assertIsNone(c.management.backup_path('../memory.sqlite3'))
