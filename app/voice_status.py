@@ -1,7 +1,8 @@
 """Local heartbeat: status only, never record transcripts or audio."""
 import threading
 import time
-TTS_ENGINES={'piper','hoaimy','namminh','nano'}
+from voice_presets import ENGINES
+TTS_ENGINES=set(ENGINES)
 TTS_REASONS={'','consent_required','missing_dependencies','timeout','nano_setup','online_unavailable','playback_error','config_error','synthesis_error'}
 STATES={'starting','standby','listening','transcribing','thinking','speaking','followup','error','offline'}
 class VoiceStatus:

@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import uuid
+from voice_presets import ENGINES
 from pathlib import Path
 
 DEFAULTS={'input_device':None,'output_device':None,'camera_index':0,'voice_threshold':0.015,'stt_threads':2,'followup_seconds':20,'voice_silence_ms':650,'save_history':True,'adaptive_performance':True,'desktop_actions':False,'media_actions':True,'tts_engine':'piper','tts_speed':1.0,'tts_style':'sweet','tts_online_consent':False}
@@ -23,7 +24,7 @@ def validate(values):
         elif k in ('input_device','output_device'):
             if v is not None and (type(v) is not int or not 0<=v<=255): raise ValueError(k+' không hợp lệ.')
         elif k=='tts_engine':
-            if v not in ('piper','hoaimy','namminh','nano'):raise ValueError('Giọng không hợp lệ.')
+            if v not in ENGINES:raise ValueError('Giọng không hợp lệ.')
         elif k=='tts_style':
             if v not in ('sweet','friendly','professional','calm'):raise ValueError('Phong cách không hợp lệ.')
         elif k=='tts_speed':

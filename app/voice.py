@@ -88,7 +88,7 @@ def main():
         print('Core can still be used with the keyboard. Run AUDIO-DEVICES.cmd.',flush=True)
         raise SystemExit(2) from None
     tts=NaturalVoice(cfg,data,np,log=lambda msg:print(msg,flush=True))
-    print('TTS engine: '+str(tts.engine)+' (offline Piper fallback)',flush=True)
+    print('TTS engine: '+str(tts.engine)+' (voice locked; no automatic substitution)',flush=True)
     def publish_tts():
         status=tts.status()
         print('TTS status: '+json.dumps(status,ensure_ascii=True),flush=True)

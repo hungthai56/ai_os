@@ -1,4 +1,4 @@
-"""Optional TTS backends. Local Piper fallback, explicit online consent."""
+"""Optional TTS backends. No implicit voice substitution, explicit online consent."""
 import asyncio
 import base64
 import io
@@ -10,7 +10,7 @@ import subprocess
 import time
 import wave
 
-ENGINES=('piper','hoaimy','namminh','nano')
+from voice_presets import ENGINES,NANO_VOICES
 STYLES={
     'sweet':'Diễn đạt nhẹ nhàng, ấm áp, tự nhiên như đang trò chuyện; không nịnh, không dùng emoji hoặc ký hiệu phức tạp.',
     'friendly':'Diễn đạt thân thiện, vui vẻ, tự nhiên; dùng câu ngắn dễ nghe.',
@@ -75,7 +75,7 @@ class VoiceUnavailable(ValueError):
 def failure_code(exc,engine):
     if isinstance(exc,ModuleNotFoundError):return 'missing_dependencies'
     if isinstance(exc,(TimeoutError,subprocess.TimeoutExpired)):return 'timeout'
-    if engine=='nano':return 'nano_setup'
+    if engine in NANO_VOICES:return 'nano_setup'
     return 'online_unavailable'
 
 class NaturalVoice:
@@ -95,14 +95,10 @@ class NaturalVoice:
             self.log('TTS selected: '+engine)
     def status(self):
         return {'requested':self.engine,'actual':self.actual,'reason':self.reason}
-    def fallback(self,text,strict,reason):
+    def unavailable(self,reason):
         self.reason=reason
-        if strict:
-            self.actual=None
-            raise VoiceUnavailable('Selected voice unavailable: '+reason)
-        result=self.local(text)
-        self.actual='piper'
-        return result
+        self.actual=None
+        raise VoiceUnavailable('Selected voice unavailable: '+reason)
     def local(self,text):
         if self.piper is None:
             from piper import PiperVoice
@@ -119,7 +115,7 @@ class NaturalVoice:
         # Never send conversation text to a model download endpoint.
         env={**os.environ,'HF_HUB_OFFLINE':'1','OMP_NUM_THREADS':'2','OPENBLAS_NUM_THREADS':'2','PYTHONIOENCODING':'utf-8'}
         result=subprocess.run([str(python),str(Path(__file__).with_name('vieneu_worker.py'))],
-            input=json.dumps({'text':text,'speed':self.speed},ensure_ascii=False),encoding='utf-8',capture_output=True,env=env,timeout=120)
+            input=json.dumps({'text':text,'speed':self.speed,'voice':NANO_VOICES[self.engine]},ensure_ascii=False),encoding='utf-8',capture_output=True,env=env,timeout=120)
         if result.returncode:raise ValueError('VieNeu failed; check setup/cache')
         return read_wav(base64.b64decode(result.stdout.strip(),validate=True),self.np)
     def synthesize(self,text,strict=False):
@@ -127,18 +123,18 @@ class NaturalVoice:
         if self.engine=='piper':
             result=self.local(text);self.actual='piper';self.reason='';return result
         if self.engine in EDGE_VOICES and not self.consent:
-            return self.fallback(text,strict,'consent_required')
+            return self.unavailable('consent_required')
         if self.failed and not strict and time.monotonic()<self.retry_after:
-            return self.fallback(text,False,self.reason or 'online_unavailable')
+            return self.unavailable(self.reason or 'online_unavailable')
         try:
             if self.engine in EDGE_VOICES:
                 result=decode_mp3(asyncio.run(edge_bytes(text,EDGE_VOICES[self.engine],self.speed)),self.np)
-            elif self.engine=='nano':result=self.nano(text)
+            elif self.engine in NANO_VOICES:result=self.nano(text)
             else:raise VoiceUnavailable('Unknown voice')
         except Exception as exc:
             self.failed=True;self.retry_after=time.monotonic()+30
             reason=failure_code(exc,self.engine)
             self.log('TTS '+self.engine+' failed: '+type(exc).__name__+' ('+reason+')')
-            return self.fallback(text,strict,reason)
+            return self.unavailable(reason)
         self.failed=False;self.retry_after=0;self.reason='';self.actual=self.engine
         return result

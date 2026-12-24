@@ -12,14 +12,17 @@ class NaturalVoiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             voice=NaturalVoice({'tts_engine':'hoaimy'},d,Mock())
             with patch.object(voice,'local',return_value='offline'),patch('natural_voice.edge_bytes') as edge:
-                self.assertEqual(voice.synthesize('xin chào'),'offline')
+                with self.assertRaises(ValueError):voice.synthesize('xin chào')
                 edge.assert_not_called()
-    def test_fallback(self):
+                self.assertIsNone(voice.actual)
+    def test_no_fallback(self):
         with tempfile.TemporaryDirectory() as d:
             voice=NaturalVoice({'tts_engine':'nano'},d,Mock())
-            with patch.object(voice,'nano',side_effect=ValueError),patch.object(voice,'local',return_value='offline'):
-                self.assertEqual(voice.synthesize('xin chào'),'offline')
+            with patch.object(voice,'nano',side_effect=ValueError),patch.object(voice,'local') as local:
+                with self.assertRaises(ValueError):voice.synthesize('xin chào')
                 self.assertTrue(voice.failed)
+                local.assert_not_called()
+                self.assertIsNone(voice.actual)
     def test_settings(self):
         self.assertEqual(validate({'tts_engine':'hoaimy','tts_speed':1.0,'tts_style':'sweet','tts_online_consent':True})['tts_engine'],'hoaimy')
         for v in ({'tts_speed':2},{'tts_engine':'arbitrary'},{'tts_style':'bad'},{'tts_online_consent':'yes'}):
@@ -29,8 +32,8 @@ class NaturalVoiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             voice=NaturalVoice({'tts_engine':'nano'},d,Mock())
             with patch.object(voice,'nano',side_effect=ValueError),patch.object(voice,'local',return_value='offline'):
-                self.assertEqual(voice.synthesize('Xin chào'),'offline')
-                self.assertEqual(voice.status()['actual'],'piper')
+                with self.assertRaises(ValueError):voice.synthesize('Xin chào')
+                self.assertIsNone(voice.status()['actual'])
             voice.configure({'tts_engine':'hoaimy','tts_online_consent':True})
             with patch('natural_voice.edge_bytes',return_value=b'mp3') as edge,patch('natural_voice.decode_mp3',return_value='female'):
                 self.assertEqual(voice.synthesize('Xin chào'),'female')
@@ -50,3 +53,27 @@ class NaturalVoiceTests(unittest.TestCase):
             with patch.object(voice,'nano',return_value='native'):
                 self.assertEqual(voice.synthesize('test',strict=True),'native')
                 self.assertEqual(voice.status()['actual'],'nano')
+
+    def test_all_nano_presets(self):
+        from voice_presets import NANO_VOICES
+        from unittest.mock import Mock
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            voice=NaturalVoice({'tts_engine':'nano'},d,Mock())
+            for engine,label in NANO_VOICES.items():
+                voice.configure({'tts_engine':engine})
+                self.assertEqual(validate({'tts_engine':engine})['tts_engine'],engine)
+                with patch('natural_voice.Path.is_file',return_value=True),patch('natural_voice.subprocess.run',return_value=Mock(returncode=0,stdout='YQ==')) as run,patch('natural_voice.read_wav',return_value='audio'):
+                    self.assertEqual(voice.synthesize('Xin chào'),'audio')
+                    self.assertEqual(json.loads(run.call_args.kwargs['input'])['voice'],label)
+                    self.assertEqual(voice.actual,engine)
+    def test_intermittent_online_never_piper(self):
+        with tempfile.TemporaryDirectory() as d:
+            voice=NaturalVoice({'tts_engine':'hoaimy','tts_online_consent':True},d,Mock())
+            with patch('natural_voice.edge_bytes',side_effect=[b'mp3',OSError('closed')]),patch('natural_voice.decode_mp3',return_value='audio'),patch.object(voice,'local') as local:
+                self.assertEqual(voice.synthesize('first'),'audio')
+                with self.assertRaises(ValueError):voice.synthesize('second')
+                with self.assertRaises(ValueError):voice.synthesize('third')
+                local.assert_not_called()
+                self.assertEqual(voice.engine,'hoaimy')
+                self.assertIsNone(voice.actual)

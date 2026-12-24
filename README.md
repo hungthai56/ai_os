@@ -102,3 +102,5 @@ TTS đọc lại cấu hình trước mỗi đoạn phát; đổi giọng/tốc 
 
 ### v0.11.2 — Clean Workspace
 Giao diện HTML/CSS thuần với thanh điều hướng, chat rộng hơn, Giọng nói riêng, hiệu năng chia RAM/CPU/model, Thiết lập chia quyền, sao lưu và chẩn đoán. Lưu riêng nhóm TTS, thiết bị âm thanh và thiết lập hệ thống; nghe thử lưu riêng giọng. Không thay đổi backend TTS, model hay dữ liệu. Không tải font/icon từ mạng. Desktop/mobile responsive; các phần nâng cao thu gọn. Cập nhật và Ctrl+F5.
+### v0.11.3 — Offline Voice Lock
+Bổ sung Trúc Ly, Mỹ Duyên, Mai Anh, Xuân Tiên (VieNeu Nano SDK 3.5.4). Chọn trong Giọng nói, nghe thử & lưu; không cần tải lại model nếu Nano đã chạy. Trúc Ly/Mỹ Duyên dùng 16 bước cho chất lượng, có thể chậm hơn bản Ái Hân 8 bước. Không tự đổi sang Piper ở bất kỳ chế độ đọc nào. Nếu bộ TTS lỗi, chat chữ vẫn hoạt động và báo lỗi; thử giọng đã chọn ở lượt tiếp theo sau thời gian cooldown 30 giây hoặc nhấn nghe thử. Piper chỉ phát khi được chọn rõ ràng. Không thay đổi giọng đã lưu khi cập nhật. Mô hình offline cần được tải trước; không cam kết tốc độ/chất lượng thực tế trên CPU i3.

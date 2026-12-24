@@ -20,7 +20,7 @@ from media_context import reference, resolve
 import agent
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.11.2'
+VERSION='0.11.3'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):

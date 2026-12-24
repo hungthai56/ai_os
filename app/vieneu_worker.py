@@ -5,6 +5,7 @@ import io
 import json
 import sys
 import wave
+from voice_presets import NANO_VOICES
 
 def main():
     warm='--warmup' in sys.argv
@@ -15,7 +16,11 @@ def main():
         import numpy as np
         from vieneu import Vieneu
         tts=Vieneu(mode='v3nano')
-        audio=tts.infer(text,voice='Ái Hân',steps=8,sway=-1,speed=float(request.get('speed',1)))
+        voice=request.get('voice','Ái Hân')
+        if voice not in NANO_VOICES.values():raise ValueError('Unknown Nano voice')
+        # Higher quality for conversational/storytelling presets; original preset stays fast.
+        steps=16 if voice in ('Trúc Ly','Mỹ Duyên') else 8
+        audio=tts.infer(text,voice=voice,steps=steps,sway=-1 if steps==8 else 0,speed=float(request.get('speed',1)))
         samples=np.asarray(audio,dtype=np.float32).reshape(-1)
         if not samples.size or not np.isfinite(samples).all():raise ValueError('Invalid audio')
         pcm=(np.clip(samples,-1,1)*32767).astype('<i2')
