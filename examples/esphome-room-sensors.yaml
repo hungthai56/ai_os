@@ -1,0 +1,27 @@
+# Example for a separate ESP32 dev board + DHT22, not a replacement for existing Arduino.
+# Change board/pin to your actual hardware; no relay or mains output.
+esphome:
+  name: hung-room-sensors
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+logger:
+api:
+  encryption:
+    key: !secret hung_room_api_key
+ota:
+  - platform: esphome
+    password: !secret hung_room_ota_password
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+sensor:
+  - platform: dht
+    pin: GPIO23
+    model: DHT22
+    temperature:
+      name: "Room Temperature"
+    humidity:
+      name: "Room Humidity"
+    update_interval: 30s

@@ -1,0 +1,14 @@
+{
+  "mode": "home_assistant",
+  "url": "http://192.168.1.10:8123",
+  "entities": {
+    "ceiling": "light.room_ceiling",
+    "night": "light.room_night",
+    "fan": "fan.room_fan",
+    "ac": "climate.room_ac",
+    "pump": "switch.plant_pump",
+    "temperature": "sensor.room_temperature",
+    "humidity": "sensor.room_humidity",
+    "soil": "sensor.plant_soil_moisture"
+  }
+}

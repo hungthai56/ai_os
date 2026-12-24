@@ -9,9 +9,10 @@ from urllib.request import Request, urlopen
 from resources import PROFILES, hardware, options, throughput
 from actions import desktop
 from vision import Vision, describe
+from smart_home import SmartHome
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.4.0'
+VERSION='0.5.0'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -38,6 +39,7 @@ class Core:
         self.last_metrics={}; self.profile='balanced'
         self.cfg=dict(self.cfg)
         self.vision=Vision(self.cfg)
+        self.home=SmartHome(self.cfg)
         self.profile=next((k for k,p in PROFILES.items() if p['model']==self.cfg.get('model')), 'balanced')
         with self.connect() as c:
             c.executescript('CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,text TEXT NOT NULL,created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,user TEXT NOT NULL,assistant TEXT NOT NULL); CREATE TABLE IF NOT EXISTS reminders(id INTEGER PRIMARY KEY,text TEXT NOT NULL,due INTEGER NOT NULL,acknowledged INTEGER NOT NULL DEFAULT 0);')
@@ -57,7 +59,7 @@ class Core:
         except (OSError,ValueError,KeyError): return []
     def status(self):
         profile=self.profile; model=PROFILES[profile]['model']; installed=self.installed()
-        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),**hardware(self.directory)}
+        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
     def set_profile(self,profile):
         if not isinstance(profile,str) or profile not in PROFILES: return {'ok':False,'error':'Chế độ không hợp lệ.'}
         with self.lock:
@@ -102,6 +104,8 @@ class Core:
             return 'action',f'RAM khả dụng {free} MB trên {total} MB.' if free is not None else 'Chưa đọc được bộ nhớ hệ thống.'
         if s in ('nhin toi','nhin xem','quan sat phong','kiem tra camera','kiem tra webcam','co ai truoc camera khong','co ai trong phong khong','ban co thay toi khong','camera thay gi','phong co toi khong','phong co sang khong'):
             return describe(self.vision.capture())
+        result=self.home.route(s)
+        if result: return result
         result=desktop(s,self.cfg.get('desktop_actions',False))
         if result: return result
         if s in ('ban nho gi','liet ke ghi chu','doc ghi chu','ghi chu cua toi'):
@@ -190,6 +194,12 @@ class Handler(BaseHTTPRequestHandler):
                             self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode()); self.wfile.flush()
                     except (BrokenPipeError,ConnectionResetError): pass
                 return
+            if self.path=='/api/home/refresh':
+                return self.send(self.server.core.home.refresh())
+            if self.path=='/api/home/arm':
+                result=self.server.core.home.arm(data.get('enabled')); return self.send(result,200 if result['ok'] else 409)
+            if self.path=='/api/home/command':
+                result=self.server.core.home.command(data.get('device'),data.get('op'),data.get('value')); return self.send(result,200 if result['ok'] else 409)
             if self.path=='/api/vision/enable':
                 result=self.server.core.vision.set_enabled(data.get('enabled')); return self.send(result,200 if result['ok'] else 409)
             if self.path=='/api/vision/capture':

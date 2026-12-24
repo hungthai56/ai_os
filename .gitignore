@@ -5,3 +5,7 @@ __pycache__/
 models/
 dist/
 *.iso
+
+.hung-ai-ha-token
+secrets.yaml
+.env
