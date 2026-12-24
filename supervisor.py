@@ -43,6 +43,10 @@ def main():
                 if name=='voice' and not healthy(): continue
                 child=children.get(name)
                 if child is not None and child.poll() is None: continue
+                if name=='voice' and child is not None and child.returncode==2:
+                    jobs.pop(name)
+                    print('Voice configuration unavailable. Core remains available; run AUDIO-DEVICES.cmd and check Windows Sound settings.',flush=True)
+                    continue
                 now=time.monotonic();attempts[name]=[t for t in attempts[name] if now-t<120]
                 if len(attempts[name])>=3:
                     print(name+' stopped after repeated failures. Review console and restart manually.',flush=True)

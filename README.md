@@ -1,4 +1,4 @@
-# HUNG AI OS v0.10.1-alpha — Intelligent Agent
+# HUNG AI OS v0.10.2-alpha — Intelligent Agent
 
 Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha 0.1; giữ API chat, ghi chú, lịch sử, nhắc việc và thêm hội thoại giọng nói từng câu. Chưa phải bản ISO chính thức.
 
@@ -88,3 +88,5 @@ Maps URL chính thức không cần API key: mở tìm kiếm/đường đi, kh�
 
 ### v0.10.1 — Voice repair
 Nếu gặp ModuleNotFoundError (numpy, sounddevice...), đóng Hung AI, chạy git pull origin main rồi REPAIR-VOICE-WINDOWS.cmd. Script dùng chính .venv của dự án, cài đủ requirements-voice.txt, kiểm tra import và file model; chỉ gọi downloader khi thiếu file model, không tải lại Qwen hay xóa SQLite. Cần Internet nếu thiếu thư viện/model. Sau khi báo Voice repair complete, chạy START-MANAGED-WINDOWS.cmd và chọn Y. Supervisor kiểm tra Voice trước khi khởi chạy; thiếu dependency hoặc Voice thoát nhiều lần chỉ vô hiệu hóa Voice, không dừng Core. Kiểm tra import/file không chứng minh thiết bị âm thanh hoặc model hoạt động; nếu lỗi tiếp, gửi lỗi đầu tiên, chạy AUDIO-DEVICES.cmd để kiểm tra thiết bị. CI bổ sung cài và import dependency Voice trên Windows.
+### v0.10.2 — Audio device recovery
+Nếu PortAudio báo Error querying device -1, Windows không cung cấp endpoint mặc định hợp lệ. Cập nhật git pull, đóng và khởi động lại. Khi index trống, Voice tự kiểm tra thiết bị mặc định và các endpoint tương thích khác, ưu tiên WASAPI nếu không có mặc định. Nếu đã chọn index thủ công, không tự đổi thiết bị khác. Hỗ trợ sample rate gốc khi 16 kHz/22.05 kHz không được chấp nhận, chuyển đổi PCM về sample rate cần thiết; hỗ trợ mono/stereo. Nếu không có endpoint, báo lỗi rõ và dừng Voice một lần, Core tiếp tục chạy. Không thể thay thế driver/thiết bị vật lý hoặc quyền microphone. AUDIO-DEVICES.cmd liệt kê thiết bị, host API, mặc định và index đề xuất; Thiết lập có cùng chức năng. TEST-SPEAKER-WINDOWS.cmd kiểm tra riêng loa (phát câu tiếng Việt, không cần microphone). Nếu Windows không thấy input, vào Settings > System > Sound > Input; Privacy & security > Microphone > Microphone access và Let desktop apps access your microphone. Nếu RDP, kiểm tra redirect audio recording hoặc thử trực tiếp trên laptop. Không cài lại model. CI kiểm tra lựa chọn endpoint giả lập, chưa thử microphone/loa thật.

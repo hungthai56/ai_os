@@ -6,6 +6,7 @@ from urllib.request import Request, urlopen
 from core import config,norm,local_json
 from speech_pipeline import play_stream
 from voice_status import VoiceReporter
+from audio_devices import AudioConfigurationError, select, resample
 
 BASE='http://127.0.0.1:8765'
 WAKE=re.compile(r'\b(?:hey\s+)?hung\s*(?:ai|a i|ay)(?:\s+oi)?\b')
@@ -46,7 +47,9 @@ def main():
         import sounddevice as sd
     except (ImportError,OSError) as exc:
         raise SystemExit('Voice dependencies unavailable: '+str(exc)+'. Run REPAIR-VOICE-WINDOWS.cmd or setup-voice.sh.') from None
-    if a.devices: print(sd.query_devices()); return
+    if a.devices:
+        from audio_probe import main as probe
+        probe(); return
     from faster_whisper import WhisperModel
     try: from piper_tts import PiperVoice
     except ImportError: from piper import PiperVoice
@@ -54,6 +57,20 @@ def main():
     mic=cfg.get('input_device'); speaker=cfg.get('output_device'); threshold=float(cfg.get('voice_threshold',0.015)); threads=int(cfg.get('stt_threads',2))
     followup=max(3,min(60,int(cfg.get('followup_seconds',20))))
     silence_blocks=max(12,min(60,int(cfg.get('voice_silence_ms',650))//30))
+    # Select endpoints before loading the larger models.
+    try:
+        if not a.test_speaker:
+            input_info=select(sd,'input',mic,16000)
+            mic=input_info['index']; rate=input_info['selected_rate']; block=max(1,round(rate*.03))
+            print(f"Microphone: [{mic}] {input_info['name']} ({rate} Hz, {input_info['channels']} ch)",flush=True)
+        voice_config=json.loads((data/'models'/'vi_VN-vais1000-medium.onnx.json').read_text(encoding='utf-8'))
+        output_info=select(sd,'output',speaker,int(voice_config.get('audio',{}).get('sample_rate',22050)))
+        speaker=output_info['index']
+        print(f"Speaker: [{speaker}] {output_info['name']} ({output_info['selected_rate']} Hz, {output_info['channels']} ch)",flush=True)
+    except (AudioConfigurationError,OSError,ValueError) as exc:
+        print('AUDIO CONFIGURATION ERROR: '+str(exc),flush=True)
+        print('Core can still be used with the keyboard. Run AUDIO-DEVICES.cmd.',flush=True)
+        raise SystemExit(2) from None
     tts=PiperVoice.load(str(data/'models'/'vi_VN-vais1000-medium.onnx'))
     def speak(text):
         buf=io.BytesIO()
@@ -61,17 +78,18 @@ def main():
         buf.seek(0)
         with wave.open(buf,'rb') as f:
             audio=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16)
-            sd.play(audio,f.getframerate(),device=speaker,blocking=True)
+            audio=resample(audio,f.getframerate(),output_info['selected_rate'],np)
+            if output_info['channels']==2:audio=np.repeat(audio[:,None],2,axis=1)
+            sd.play(audio,output_info['selected_rate'],device=speaker,blocking=True)
     if a.test_speaker: speak('Xin chào, tôi là Hùng AI.'); return
     reporter=VoiceReporter(lambda state:local_json(BASE+'/api/voice/status',{'state':state},timeout=1))
     atexit.register(reporter.close)
-    sd.check_input_settings(device=mic,channels=1,dtype='float32',samplerate=rate)
     model=WhisperModel(str(data/'models'/'whisper'),device='cpu',compute_type='int8',cpu_threads=threads)
     def record(wait):
         pre=collections.deque(maxlen=10); frames=[]; quiet=0; started=False; begin=time.monotonic(); loud=0
-        with sd.InputStream(samplerate=rate,channels=1,dtype='float32',blocksize=block,device=mic) as stream:
+        with sd.InputStream(samplerate=rate,channels=input_info['channels'],dtype='float32',blocksize=block,device=mic) as stream:
             while len(frames)<500 and (started or time.monotonic()-begin<wait):
-                frame,overflow=stream.read(block); frame=frame[:,0].copy(); rms=float(np.sqrt(np.mean(frame**2)))
+                frame,overflow=stream.read(block); frame=frame.mean(axis=1).astype(np.float32,copy=False); rms=float(np.sqrt(np.mean(frame**2)))
                 if overflow: logging.warning('Audio buffer overflow')
                 if not started:
                     pre.append(frame)
@@ -83,7 +101,7 @@ def main():
                     if quiet>=silence_blocks: break
         if not started or len(frames)<12: return ''
         reporter.mark('transcribing'); begin=time.monotonic()
-        segments,_=model.transcribe(np.concatenate(frames),language='vi',beam_size=1,vad_filter=True,condition_on_previous_text=False)
+        segments,_=model.transcribe(resample(np.concatenate(frames),rate,16000,np),language='vi',beam_size=1,vad_filter=True,condition_on_previous_text=False)
         result=' '.join(s.text.strip() for s in segments).strip()
         logging.info('STT %.2fs',time.monotonic()-begin)
         return result
