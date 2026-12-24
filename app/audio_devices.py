@@ -32,6 +32,9 @@ def select(sd,direction,configured=None,preferred_rate=16000):
         candidates=[d for d in rows if d['index']==configured and d[count]>0]
         if not candidates:raise AudioConfigurationError(f'Configured {direction} index {configured} is unavailable. Choose a valid index or clear it in Settings.')
     else:
+        # Never auto-select loopback or line-in as a microphone.
+        if direction=='input':
+            rows=[d for d in rows if not any(word in d['name'].lower() for word in ('stereo mix','loopback','what u hear','line in','line-in','monitor of'))]
         def priority(d):
             host=d['host'].lower()
             return (d['index']!=default,0 if 'wasapi' in host else 1 if 'mme' in host else 2 if 'directsound' in host else 3,d['index'])

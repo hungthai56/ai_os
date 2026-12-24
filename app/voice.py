@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from core import config,norm,local_json
 from speech_pipeline import play_stream
+from speech_chunks import split_sentence
 from voice_status import VoiceReporter
 from audio_devices import AudioConfigurationError, select, resample
 from natural_voice import NaturalVoice, chunks, SAMPLE
@@ -16,23 +17,8 @@ def wake_command(text):
     m=WAKE.search(norm(text))
     return None if not m else text[m.end():].strip(' ,.!?:;-')
 
-def split_sentence(buffer,final=False):
-    """Return complete chunks and unfinished tail, including punctuation."""
-    out=[]
-    while buffer:
-        m=re.search(r'[.!?…](?=\s|$)|\n',buffer)
-        if m: end=m.end()
-        elif len(buffer)>=170:
-            end=buffer.rfind(' ',0,170)
-            if end<50: end=170
-        elif final: end=len(buffer)
-        else: break
-        chunk=buffer[:end].strip(); buffer=buffer[end:].lstrip()
-        if chunk: out.append(chunk)
-    return out,buffer
-
 def stream_chat(text):
-    req=Request(BASE+'/api/stream',data=json.dumps({'text':text}).encode(),headers={'Content-Type':'application/json'})
+    req=Request(BASE+'/api/stream',data=json.dumps({'text':text,'speak':False}).encode(),headers={'Content-Type':'application/json'})
     with urlopen(req,timeout=190) as response:
         done=False
         for line in response:
@@ -41,19 +27,45 @@ def stream_chat(text):
             if event.get('done'): done=True; break
         if not done: raise OSError('Chat stream interrupted')
 
-def run_speaker(speak,reporter,preview=None):
-    """Never opens input or loads Whisper; play only completed queued replies."""
+class ReminderSpeaker:
+    """Poll due reminders in both audio modes; acknowledge only after playback."""
+    def __init__(self):
+        self.next_poll=0;self.retry={}
+    def poll(self,speak,reporter):
+        now=time.monotonic()
+        if now<self.next_poll:return
+        self.next_poll=now+1
+        for r in local_json(BASE+'/api/reminders',timeout=2):
+            if now<self.retry.get(r['id'],0):continue
+            try:
+                reporter.mark('speaking');speak('Nhắc việc: '+r['text'])
+                local_json(BASE+'/api/ack',{'id':r['id']},timeout=2)
+                self.retry.pop(r['id'],None);reporter.mark('standby')
+            except (OSError,ValueError,RuntimeError):
+                self.retry[r['id']]=time.monotonic()+30
+                reporter.mark('error')
+                print('Reminder audio failed; reminder remains pending.',flush=True)
+        # Bounded retry tracking; IDs no longer due are removed on next poll.
+        if len(self.retry)>100:self.retry={k:v for k,v in self.retry.items() if v>now}
+
+def play_queued(speak,reporter,preview=None):
+    item=local_json(BASE+'/api/speaker/take',{},timeout=2)
+    text=item.get('text')
+    if not isinstance(text,str) or not text.strip():return False
+    reporter.mark('speaking')
+    if item.get('preview') is True and preview is not None:preview(text)
+    else:speak(text)
+    reporter.mark('standby')
+    return True
+
+def run_speaker(speak,reporter,preview=None,reminders=False):
+    """Never opens input or loads Whisper. Consume streamed sentences as available."""
+    alerts=ReminderSpeaker()
     reporter.mark('standby')
     while True:
         try:
-            item=local_json(BASE+'/api/speaker/take',{},timeout=2)
-            text=item.get('text')
-            if isinstance(text,str) and text.strip():
-                reporter.mark('speaking')
-                if item.get('preview') is True and preview is not None:preview(text)
-                else:speak(text)
-                reporter.mark('standby')
-            else:time.sleep(.25)
+            if reminders:alerts.poll(speak,reporter)
+            if not play_queued(speak,reporter,preview):time.sleep(.15)
         except (OSError,ValueError,RuntimeError) as exc:
             print('Speaker error: '+str(exc),flush=True)
             reporter.mark('error')
@@ -122,7 +134,7 @@ def main():
     atexit.register(reporter.close)
     if a.speaker_only:
         print('READY — speaker only, microphone disabled. Type in the Hung AI interface.',flush=True)
-        run_speaker(speak,reporter,preview=lambda text:speak(text,strict=True))
+        run_speaker(speak,reporter,preview=lambda text:speak(text,strict=True),reminders=True)
         return
     from faster_whisper import WhisperModel
     model=WhisperModel(str(data/'models'/'whisper'),device='cpu',compute_type='int8',cpu_threads=threads)
@@ -149,12 +161,14 @@ def main():
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(message)s')
     logging.info('READY — microphone local, half-duplex. Ctrl+C stops.')
     active_until=0
+    alerts=ReminderSpeaker()
     def say(text):
         reporter.mark('speaking'); speak(text)
     while True:
         try:
-            for r in local_json(BASE+'/api/reminders'):
-                say('Nhắc việc: '+r['text']); local_json(BASE+'/api/ack',{'id':r['id']})
+            alerts.poll(speak,reporter)
+            # Keyboard input and voice input share a single playback process.
+            if play_queued(speak,reporter,lambda text:speak(text,strict=True)):continue
             active=time.monotonic()<active_until
             reporter.mark('followup' if active else 'standby')
             text=record(2 if not active else max(1,min(5,active_until-time.monotonic())))
@@ -175,4 +189,4 @@ def main():
             logging.warning('Voice I/O: %s',e); reporter.mark('error'); active_until=0; time.sleep(3)
 if __name__=='__main__':
     try: main()
-    except KeyboardInterrupt: print('Microphone stopped.')
+    except KeyboardInterrupt: print('Voice stopped.')

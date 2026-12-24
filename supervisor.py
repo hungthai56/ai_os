@@ -34,10 +34,12 @@ def main():
         if s.connect_ex(('127.0.0.1',8765))==0: raise SystemExit('Port 8765 is already occupied.')
     env={**os.environ,'HUNG_DATA':str(Path.home()/'.hung-ai-preview'),'HUNG_CONFIG':str(ROOT/'config.json')}
     env['HUNG_SPEAKER_ONLY']='0'
+    env['HUNG_VOICE_ENABLED']='0'
     jobs={'core':[sys.executable,str(ROOT/'preview.py'),'--no-browser']}
     if args.voice or args.speaker_only:
         if voice_preflight(env,args.speaker_only):
             jobs['voice']=[sys.executable,str(ROOT/'app'/'voice.py')]
+            env['HUNG_VOICE_ENABLED']='1'
             if args.speaker_only:
                 jobs['voice'].append('--speaker-only')
                 env['HUNG_SPEAKER_ONLY']='1'
