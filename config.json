@@ -1,0 +1,9 @@
+{
+  "model": "qwen2.5:1.5b",
+  "save_history": true,
+  "voice_threshold": 0.015,
+  "stt_threads": 2,
+  "input_device": null,
+  "output_device": null,
+  "followup_seconds": 15
+}

@@ -1,0 +1,18 @@
+[Unit]
+Description=Hung AI Core (local)
+After=network.target
+[Service]
+User=hungai
+Group=hungai
+Environment=HUNG_DATA=/var/lib/hung-ai
+ExecStart=/usr/bin/python3 /opt/hung-ai/app/core.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/hung-ai
+UMask=0077
+[Install]
+WantedBy=multi-user.target

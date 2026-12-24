@@ -1,0 +1,17 @@
+name: Core tests
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m compileall -q app preview.py
+      - run: python -m unittest discover -s tests -v
+      - if: runner.os == 'Linux'
+        run: for f in install.sh setup-model.sh setup-voice.sh iso/build.sh; do bash -n "$f" || exit 1; done

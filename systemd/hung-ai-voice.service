@@ -1,0 +1,21 @@
+[Unit]
+Description=Hung AI voice (opt-in)
+After=hung-ai.service sound.target
+Requires=hung-ai.service
+[Service]
+User=hungai
+Group=hungai
+SupplementaryGroups=audio
+Environment=HUNG_DATA=/var/lib/hung-ai
+Environment=HOME=/var/lib/hung-ai
+ExecStart=/opt/hung-ai/venv/bin/python /opt/hung-ai/app/voice.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/hung-ai
+UMask=0077
+[Install]
+WantedBy=multi-user.target

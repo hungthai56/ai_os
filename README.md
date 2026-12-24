@@ -1,1 +1,26 @@
-# ai_os
+# HUNG AI OS v0.2.0-alpha — Natural Voice
+
+Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha 0.1; giữ API chat, ghi chú, lịch sử, nhắc việc và thêm hội thoại giọng nói từng câu. Chưa phải bản ISO chính thức.
+
+## Thử ngay trên Windows (không xóa Windows)
+1. Cài Python 3.12 x64 từ https://www.python.org/downloads/windows/ và Ollama từ https://ollama.com/download (khởi chạy Ollama).
+2. Clone repo hoặc git pull. Bấm **SETUP-WINDOWS.cmd** để tạo môi trường riêng, tải Qwen 2.5 1.5B, Faster Whisper base và Piper tiếng Việt. Cần Internet lần đầu và vài GB ổ đĩa. Chọn Python 3.12 để tránh lỗi wheel trên 3.14.
+3. Bấm **PREVIEW-WINDOWS.cmd**. Trình duyệt mở http://127.0.0.1:8765.
+4. Bấm **VOICE-WINDOWS.cmd** trong cửa sổ khác. Đợi thông báo READY, nói “Hùng AI ơi, mấy giờ rồi?”. Sau câu trả lời có 15 giây để nói tiếp. Nói “dừng nghe” để quay về chế độ đánh thức. Ctrl+C dừng microphone.
+5. Nếu âm thanh lỗi, chạy **AUDIO-DEVICES.cmd**, sửa input_device/output_device (số index) trong config.json. Có thể chỉnh voice_threshold (mặc định 0.015), stt_threads và followup_seconds. Không cần cài lại Windows.
+
+Thử: “Ghi nhớ: tôi cần tưới cây”, “Bạn nhớ gì?”, “Nhắc tôi sau 1 phút uống nước”, “Hãy giải thích vì sao trời mưa”.
+Lệnh vật lý chưa kết nối sẽ báo chưa thực hiện. Không thực thi shell do AI sinh ra.
+
+## Debian 13 Minimal (amd64)
+Trên máy Linux đã cài Debian 12/13: sudo bash install.sh. Sau đó sudo /opt/hung-ai/setup-model.sh và sudo /opt/hung-ai/setup-voice.sh. Kiểm tra hung-ai "Mấy giờ rồi?". Bật microphone khi đã sẵn sàng: sudo systemctl enable --now hung-ai-voice. Tắt: sudo systemctl disable --now hung-ai-voice. Xem log: journalctl -u hung-ai-voice -f. API chỉ bind localhost. Audio system service cần quyền ALSA và thiết bị tương thích; trên desktop có thể chạy voice trong phiên đăng nhập người dùng.
+
+## Build ISO thử nghiệm
+GitHub Actions > Build experimental live ISO > Run workflow, tải artifact khi thành công. Hoặc trên Debian 13 amd64 sudo bash iso/build.sh. Live ISO chỉ boot thử CLI, không có trình cài đặt ổ đĩa, chưa kèm mô hình AI. Không ghi USB chứa dữ liệu quan trọng. Chưa xác nhận boot thực tế.
+
+## Dữ liệu và giới hạn
+Preview lưu ở ~/.hung-ai-preview, Linux ở /var/lib/hung-ai. Không gửi hội thoại/audio lên cloud; tải model lần đầu qua Internet. Transcript lưu SQLite nếu save_history=true. Microphone chỉ bật khi chủ động chạy voice; xử lý âm thanh trong RAM. Không có từ đánh thức chuyên dụng: dùng Whisper và ngưỡng năng lượng, có thể nghe nhầm. Half-duplex, không thu trong lúc phát; phát theo câu từ stream, chưa hỗ trợ chen ngang bằng giọng nói, chưa đo độ trễ trên laptop. Ctrl+C dừng. Chưa có camera, smart home hoặc điều khiển desktop. Không hứa chất lượng ngang ChatGPT Voice.
+
+## Kiểm thử
+python -m unittest discover -s tests -v
+CI chạy Python 3.12 trên Windows/Linux. Test mô phỏng LLM, không kiểm tra microphone thật. Không lưu model, venv hoặc DB vào Git. Tất cả chạy miễn phí ngoài điện và phần cứng.
