@@ -20,7 +20,6 @@ def parse(text):
     s=''.join(chars)
     s=s.rstrip(' .!?')
     s=re.sub(r'^(?:hung\s*ai(?:\s+oi)?[,!: ]+|hay\s+|giup toi\s+|ban\s+)+','',s)
-    offset=len(''.join(chars))-len(''.join(chars).rstrip(' .!?')) # trailing punctuation excluded
     full=''.join(chars).rstrip(' .!?')
     start=len(full)-len(s)
     if s in ('mo youtube','vao youtube','mo trang youtube'):
