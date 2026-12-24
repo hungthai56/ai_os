@@ -56,7 +56,8 @@ def resolve(recent):
             if not request[1]: continue
             if answer.startswith(('Đã gửi yêu cầu mở','Đã chuyển yêu cầu mở','Chưa mở được trình duyệt')):
                 return [request[1]]
-            return []
+            # Older versions sometimes answered a search request with a recommendation.
+            return titles(user) or titles(answer)
         if not music_request(user): return []
         given=titles(user)
         return given or titles(answer)

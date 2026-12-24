@@ -31,9 +31,9 @@ def parse(text):
         (r'(?:mo youtube (?:va )?tim(?: kiem)?|tim(?: kiem)?(?: nhac| bai hat| video)? tren youtube|tim(?: kiem)? youtube)\s+(.+)','youtube'),
         (r'(?:mo|vao|bat|phat)\s+(?:giup toi\s+)?(?:trang\s+)?youtube\s+(?:bai(?: hat| nhac)?\s+|ca khuc\s+|video\s+|nhac\s+)?(.+)','youtube'),
         (r'(?:tim(?: kiem)?|mo|bat|phat)\s+giup toi\s+((?:bai nhac|bai hat|ca khuc|nhac|video)(?:\s+.+)?)','youtube'),
-        (r'(?:mo|bat|phat)\s+bai\s+(.+)','youtube'),
         (r'(?:tim(?: kiem)?(?: nhac| bai hat| video)?|mo|bat|phat|cho toi nghe|toi muon nghe)\s+(?:giup toi\s+)?(.+?)\s+(?:tren|trong|o|bang) youtube','youtube'),
         (r'(?:mo|bat|phat|tim(?: kiem)?)\s+(?:nhac|bai hat|bai nhac|ca khuc)(?:\s+(.+))?','youtube'),
+        (r'(?:mo|bat|phat)\s+bai\s+(.+)','youtube'),
         (r'(?:cho toi nghe|toi muon nghe|nghe nhac)(?:\s+(.+))?','youtube'),
         (r'(?:tim(?: kiem)? tren google|tim(?: kiem)? google)\s+(.+)','google'),
     ]
