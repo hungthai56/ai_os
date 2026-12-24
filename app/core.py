@@ -12,9 +12,10 @@ from vision import Vision, describe
 from smart_home import SmartHome
 from performance import Performance
 from voice_status import VoiceStatus
+from management import Management, merged_config
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.7.0'
+VERSION='0.8.0'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -22,7 +23,9 @@ def norm(s):
 
 def config():
     path=Path(os.environ.get('HUNG_CONFIG','/etc/hung-ai/config.json'))
-    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    base=json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    directory=os.environ.get('HUNG_DATA','/var/lib/hung-ai')
+    return merged_config(base,directory)
 
 def local_json(url,data=None,timeout=3):
     req=Request(url,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json'})
@@ -44,6 +47,7 @@ class Core:
         self.home=SmartHome(self.cfg)
         self.perf=Performance(self.directory,self.cfg)
         self.voice_status=VoiceStatus()
+        self.management=Management(self.directory,self.cfg,self.db)
         self._model_cache=None; self._cache_lock=threading.Lock()
         self.profile=next((k for k,p in PROFILES.items() if p['model']==self.cfg.get('model')), 'balanced')
         with self.connect() as c:
@@ -204,9 +208,11 @@ class Core:
                     if chunk: parts.append(chunk); yield {'delta':chunk}
                 if not ''.join(parts).strip(): raise ValueError('empty')
             except MemoryError as e:
+                self.management.event('low_memory',False)
                 yield {'delta':str(e)}
                 yield {'done':True,'kind':'low_memory'}; return
             except (OSError,ValueError,KeyError,TimeoutError):
+                self.management.event('llm_unavailable',False)
                 yield {'delta':' Bộ não AI chưa sẵn sàng hoặc phản hồi bị gián đoạn. Lệnh nội bộ vẫn hoạt động.'}
                 yield {'done':True,'kind':'unavailable'}; return
             if self.cfg.get('save_history',True):
@@ -232,6 +238,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get('Host') in hosts and self.headers.get('Origin') in ({None}|{'http://'+h for h in hosts})
     def do_GET(self):
         if not self.allowed(): return self.send({'error':'forbidden'},403)
+        if self.path=='/api/health': return self.send({'ok':True,'version':VERSION})
+        if self.path=='/api/settings': return self.send(self.server.core.management.settings())
+        if self.path=='/api/diagnostics': return self.send(self.server.core.management.diagnostics())
         if self.path=='/api/status': return self.send(self.server.core.status())
         if self.path=='/api/reminders': return self.send(self.server.core.due())
         if self.path=='/':
@@ -253,6 +262,22 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         for event in events:
                             self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode()); self.wfile.flush()
+                    except (BrokenPipeError,ConnectionResetError): pass
+                return
+            if self.path=='/api/settings':
+                result=self.server.core.management.save(data.get('values')); return self.send(result,200 if result['ok'] else 400)
+            if self.path=='/api/audio/devices':
+                result=self.server.core.management.audio(); return self.send(result,200 if result['ok'] else 409)
+            if self.path=='/api/backup/create':
+                result=self.server.core.management.backup(); return self.send(result,200 if result['ok'] else 409)
+            if self.path=='/api/backup/download':
+                p=self.server.core.management.backup_path(data.get('name'))
+                if p is None: return self.send({'error':'Không tìm thấy bản sao lưu.'},404)
+                with p.open('rb') as source:
+                    self.send_response(200); self.send_header('Content-Type','application/octet-stream'); self.send_header('Content-Disposition','attachment; filename="'+p.name+'"'); self.send_header('Content-Length',str(p.stat().st_size)); self.send_header('Cache-Control','no-store'); self.end_headers()
+                    try:
+                        import shutil
+                        shutil.copyfileobj(source,self.wfile)
                     except (BrokenPipeError,ConnectionResetError): pass
                 return
             if self.path=='/api/voice/status':
@@ -283,5 +308,6 @@ def _stream_context(events):
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--data',default=os.environ.get('HUNG_DATA','/var/lib/hung-ai')); p.add_argument('--port',type=int,default=8765); a=p.parse_args()
+    os.environ['HUNG_DATA']=a.data
     server=ThreadingHTTPServer(('127.0.0.1',a.port),Handler); server.core=Core(a.data,config()); print(f'Hung AI {VERSION}: http://127.0.0.1:{a.port}',flush=True); server.serve_forever()
 if __name__=='__main__': main()
