@@ -8,7 +8,7 @@ def inventory(sd):
     try:
         devices=list(sd.query_devices())
         hosts=list(sd.query_hostapis())
-    except (ValueError,OSError,RuntimeError) as exc:
+    except Exception as exc:
         raise AudioConfigurationError('Cannot enumerate audio devices: '+str(exc)) from exc
     rows=[]
     for i,d in enumerate(devices):
@@ -20,7 +20,7 @@ def default_index(sd,direction):
     try:
         n=int(sd.default.device[0 if direction=='input' else 1])
         return n if n>=0 else None
-    except (ValueError,TypeError,IndexError,AttributeError,RuntimeError): return None
+    except Exception: return None
 
 def select(sd,direction,configured=None,preferred_rate=16000):
     rows=inventory(sd)
@@ -42,7 +42,7 @@ def select(sd,direction,configured=None,preferred_rate=16000):
         for rate in rates:
             for channels in range(1,min(2,d[count])+1):
                 try:checker(device=d['index'],channels=channels,dtype=dtype,samplerate=rate)
-                except (ValueError,OSError,RuntimeError):continue
+                except Exception:continue
                 return {**d,'selected_rate':rate,'channels':channels}
     raise AudioConfigurationError('No compatible '+direction+' device. Check Windows Sound settings, microphone privacy, driver, or remote desktop audio. Run AUDIO-DEVICES.cmd.')
 

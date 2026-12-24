@@ -36,3 +36,11 @@ class AudioTests(unittest.TestCase):
         except ImportError:self.skipTest('optional NumPy')
         self.assertEqual(len(resample(np.ones(48000,dtype=np.float32),48000,16000,np)),16000)
         self.assertEqual(len(resample(np.ones(22050,dtype=np.int16),22050,48000,np)),48000)
+
+    def test_backend_specific_error(self):
+        class PortAudioError(Exception):pass
+        sd=backend([dev('Unavailable',1,0,16000),dev('Mic',1,0,16000)])
+        def check(**kw):
+            if kw['device']==0:raise PortAudioError('invalid device')
+        sd.check_input_settings.side_effect=check
+        self.assertEqual(select(sd,'input')['index'],1)
