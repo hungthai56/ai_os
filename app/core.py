@@ -10,9 +10,10 @@ from resources import PROFILES, hardware, options, throughput
 from actions import desktop
 from vision import Vision, describe
 from smart_home import SmartHome
+from performance import Performance
 
 ROOT=Path(__file__).resolve().parent
-VERSION='0.5.0'
+VERSION='0.6.0'
 DEFAULT_MODEL='qwen2.5:1.5b'
 
 def norm(s):
@@ -40,6 +41,8 @@ class Core:
         self.cfg=dict(self.cfg)
         self.vision=Vision(self.cfg)
         self.home=SmartHome(self.cfg)
+        self.perf=Performance(self.directory,self.cfg)
+        self._model_cache=None; self._cache_lock=threading.Lock()
         self.profile=next((k for k,p in PROFILES.items() if p['model']==self.cfg.get('model')), 'balanced')
         with self.connect() as c:
             c.executescript('CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,text TEXT NOT NULL,created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,user TEXT NOT NULL,assistant TEXT NOT NULL); CREATE TABLE IF NOT EXISTS reminders(id INTEGER PRIMARY KEY,text TEXT NOT NULL,due INTEGER NOT NULL,acknowledged INTEGER NOT NULL DEFAULT 0);')
@@ -57,12 +60,27 @@ class Core:
         try:
             return [m['name'] for m in local_json('http://127.0.0.1:11434/api/tags',timeout=1).get('models',[])]
         except (OSError,ValueError,KeyError): return []
+    def loaded(self):
+        try:
+            obj=local_json('http://127.0.0.1:11434/api/ps',timeout=1)
+            return [m['name'] for m in obj['models']]
+        except (OSError,ValueError,KeyError,TypeError): return None
+    def model_status(self):
+        with self._cache_lock:
+            now=time.monotonic()
+            if self._model_cache and now-self._model_cache[0]<5: return self._model_cache[1:]
+            installed=self.installed(); loaded=self.loaded()
+            self._model_cache=(now,installed,loaded)
+            return installed,loaded
+    def invalidate_models(self):
+        with self._cache_lock: self._model_cache=None
     def status(self):
-        profile=self.profile; model=PROFILES[profile]['model']; installed=self.installed()
-        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
+        profile=self.profile; model=PROFILES[profile]['model']; installed,loaded=self.model_status()
+        return {'version':VERSION,'model':model,'profile':profile,'model_ready':model in installed,'profiles':[{'id':k,'label':p['label'],'model':p['model'],'installed':p['model'] in installed} for k,p in PROFILES.items()],'last_metrics':dict(self.last_metrics),'model_loaded':None if loaded is None else model in loaded,'performance':self.perf.status(),'desktop_actions':self.cfg.get('desktop_actions',False),'vision':self.vision.status(),'smart_home':self.home.snapshot(),**hardware(self.directory)}
     def set_profile(self,profile):
         if not isinstance(profile,str) or profile not in PROFILES: return {'ok':False,'error':'Chế độ không hợp lệ.'}
-        with self.lock:
+        if not self.lock.acquire(blocking=False): return {'ok':False,'error':'AI đang bận.'}
+        try:
             model=PROFILES[profile]['model']
             if model not in self.installed(): return {'ok':False,'error':'Chưa tải mô hình. Chạy ollama pull '+model}
             previous=PROFILES[self.profile]['model']
@@ -70,11 +88,44 @@ class Core:
                 try: local_json('http://127.0.0.1:11434/api/generate',{'model':previous,'keep_alive':0,'stream':False},timeout=5)
                 except (OSError,ValueError): return {'ok':False,'error':'Chưa giải phóng mô hình cũ. Thử lại sau hoặc dùng ollama stop '+previous}
             with self.connect() as c: c.execute("INSERT INTO settings(key,value) VALUES ('profile',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(profile,))
-            self.profile=profile; self.last_metrics={}
+            self.profile=profile; self.last_metrics={}; self.invalidate_models()
             return {'ok':True,'profile':profile,'model':model}
+        finally: self.lock.release()
+    def warmup(self):
+        if not self.lock.acquire(blocking=False): return {'ok':False,'error':'AI đang bận.'}
+        self.perf.mark('warming')
+        try:
+            p=PROFILES[self.profile]; model=p['model']
+            if model not in self.installed(): return {'ok':False,'error':'Chưa tải mô hình.'}
+            loaded=self.loaded()
+            if loaded is not None and model in loaded: return {'ok':True,'message':'Mô hình đã được nạp.'}
+            decision=self.perf.decide(self.profile,None if loaded is None else False)
+            if not decision['allowed']: return {'ok':False,'error':decision['message']}
+            begin=time.monotonic()
+            local_json('http://127.0.0.1:11434/api/generate',{'model':model,'keep_alive':p['keep_alive'],'stream':False,'options':decision['options']},timeout=120)
+            loaded=self.loaded()
+            if loaded is None or model not in loaded: return {'ok':False,'error':'Chưa xác nhận mô hình đã nạp.'}
+            return {'ok':True,'message':f'Đã nạp mô hình sau {time.monotonic()-begin:.1f} giây.'}
+        except (OSError,ValueError,KeyError): return {'ok':False,'error':'Không nạp trước được mô hình.'}
+        finally:
+            self.invalidate_models(); self.perf.mark('idle'); self.lock.release()
+    def unload(self):
+        if not self.lock.acquire(blocking=False): return {'ok':False,'error':'AI đang bận.'}
+        self.perf.mark('unloading')
+        try:
+            model=PROFILES[self.profile]['model']
+            local_json('http://127.0.0.1:11434/api/generate',{'model':model,'keep_alive':0,'stream':False},timeout=15)
+            loaded=self.loaded()
+            if loaded is None or model in loaded: return {'ok':False,'error':'Chưa xác nhận mô hình đã giải phóng.'}
+            return {'ok':True,'message':'Đã giải phóng mô hình AI khỏi RAM/VRAM.'}
+        except (OSError,ValueError,KeyError): return {'ok':False,'error':'Không giải phóng được mô hình.'}
+        finally:
+            self.invalidate_models(); self.perf.mark('idle'); self.lock.release()
     def ollama(self,messages):
-        p=PROFILES[self.profile]
-        payload={'model':p['model'],'messages':messages,'stream':True,'keep_alive':p['keep_alive'],'options':options(self.profile)}
+        p=PROFILES[self.profile]; loaded=self.loaded()
+        decision=self.perf.decide(self.profile,None if loaded is None else p['model'] in loaded)
+        if not decision['allowed']: raise MemoryError(decision['message'])
+        payload={'model':p['model'],'messages':messages,'stream':True,'keep_alive':p['keep_alive'],'options':decision['options']}
         req=Request('http://127.0.0.1:11434/api/chat',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
         begin=time.monotonic(); first=None
         with urlopen(req,timeout=180) as r:
@@ -132,7 +183,10 @@ class Core:
         action=self.action(text)
         if action:
             yield {'delta':action[1]}; yield {'done':True,'kind':action[0]}; return
-        with self.lock:
+        if not self.lock.acquire(blocking=False):
+            yield {'delta':'AI đang xử lý yêu cầu khác. Bạn thử lại sau nhé.'}; yield {'done':True,'kind':'busy'}; return
+        self.perf.mark('thinking')
+        try:
             with self.connect() as c:
                 hist=c.execute('SELECT user,assistant FROM history ORDER BY id DESC LIMIT 4').fetchall()
                 notes=c.execute('SELECT text FROM notes ORDER BY id DESC LIMIT 5').fetchall()
@@ -147,6 +201,9 @@ class Core:
                 for chunk in chunks:
                     if chunk: parts.append(chunk); yield {'delta':chunk}
                 if not ''.join(parts).strip(): raise ValueError('empty')
+            except MemoryError as e:
+                yield {'delta':str(e)}
+                yield {'done':True,'kind':'low_memory'}; return
             except (OSError,ValueError,KeyError,TimeoutError):
                 yield {'delta':' Bộ não AI chưa sẵn sàng hoặc phản hồi bị gián đoạn. Lệnh nội bộ vẫn hoạt động.'}
                 yield {'done':True,'kind':'unavailable'}; return
@@ -155,6 +212,8 @@ class Core:
                     c.execute('INSERT INTO history(user,assistant) VALUES (?,?)',(text,''.join(parts)))
                     c.execute('DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY id DESC LIMIT 100)')
             yield {'done':True,'kind':'chat'}
+        finally:
+            self.invalidate_models(); self.perf.mark('idle'); self.lock.release()
     def execute(self,text):
         parts=[]; kind='unavailable'
         for event in self.stream(text):
@@ -204,6 +263,9 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.server.core.vision.set_enabled(data.get('enabled')); return self.send(result,200 if result['ok'] else 409)
             if self.path=='/api/vision/capture':
                 result=self.server.core.vision.capture(preview=data.get('preview') is True); return self.send(result,200 if result['ok'] else 409)
+            if self.path in ('/api/model/warmup','/api/model/unload'):
+                result=self.server.core.warmup() if self.path.endswith('warmup') else self.server.core.unload()
+                return self.send(result,200 if result['ok'] else 409)
             if self.path=='/api/profile':
                 result=self.server.core.set_profile(data.get('profile')); return self.send(result,200 if result['ok'] else 400)
             if self.path=='/api/ack' and type(data.get('id')) is int: return self.send({'ok':self.server.core.ack(data['id'])})

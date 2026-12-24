@@ -8,7 +8,7 @@ WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/hung-ai-build.XXXXXX")
 apt-get update
 apt-get install -y live-build debootstrap xorriso squashfs-tools
 cd "$WORK"
-lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_OS_05 --bootappend-live 'boot=live components username=hung timezone=Asia/Ho_Chi_Minh'
+lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_OS_06 --bootappend-live 'boot=live components username=hung timezone=Asia/Ho_Chi_Minh'
 mkdir -p config/package-lists config/includes.chroot/opt/hung-ai/app config/includes.chroot/opt/hung-ai/systemd config/includes.chroot/usr/local/bin config/includes.chroot/etc/hung-ai config/hooks/normal
 cat >config/package-lists/hung-ai.list.chroot <<'EOF'
 python3
@@ -38,13 +38,13 @@ id hungai >/dev/null 2>&1 || useradd --system --gid hungai --home-dir /var/lib/h
 install -d -o hungai -g hungai -m 0700 /var/lib/hung-ai
 install -m 0644 /opt/hung-ai/systemd/*.service /etc/systemd/system/
 systemctl enable hung-ai.service NetworkManager.service
-printf '\nHung AI OS 0.5 LIVE PREVIEW — run hung-ai. No disk installer.\n' >>/etc/issue
+printf '\nHung AI OS 0.6 LIVE PREVIEW — run hung-ai. No disk installer.\n' >>/etc/issue
 EOF
 chmod +x config/hooks/normal/0900-hung-ai.hook.chroot
 lb build
 ISO=$(find "$WORK" -maxdepth 1 -name '*.iso' -print -quit)
 [[ -n $ISO && -s $ISO ]]
 mkdir -p "$ROOT/dist"
-cp "$ISO" "$ROOT/dist/HungAI-OS-v0.5-live-amd64.iso"
+cp "$ISO" "$ROOT/dist/HungAI-OS-v0.6-live-amd64.iso"
 cd "$ROOT/dist"
-sha256sum HungAI-OS-v0.5-live-amd64.iso >SHA256SUMS.txt
+sha256sum HungAI-OS-v0.6-live-amd64.iso >SHA256SUMS.txt

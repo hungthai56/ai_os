@@ -1,4 +1,4 @@
-# HUNG AI OS v0.5.0-alpha — Smart Home
+# HUNG AI OS v0.6.0-alpha — Advanced Performance Engine
 
 Trợ lý AI offline-first, không cần API trả phí. Dựa trên bản Alpha 0.1; giữ API chat, ghi chú, lịch sử, nhắc việc và thêm hội thoại giọng nói từng câu. Chưa phải bản ISO chính thức.
 
@@ -48,3 +48,11 @@ Cần Home Assistant đang hoạt động trên máy trong LAN và thiết bị 
 Khởi động lại Core, bấm Đọc trạng thái. Trạng thái thật chỉ cập nhật khi đọc hoặc gửi lệnh, không tự polling HA liên tục. Thiết bị chưa ánh xạ hoặc offline hiện chưa rõ/mất kết nối. Để điều khiển thật, nhấn Cho phép điều khiển thật và xác nhận; quyền hết hạn sau 5 phút hoặc khi restart, có nút khóa ngay. Trong thời gian mở quyền, nút bấm và lệnh giọng nói cố định có thể điều khiển thiết bị; giọng nói có thể nghe nhầm, không để mở khi không cần. Hệ thống đọc lại entity sau lệnh; chỉ xác nhận trạng thái HA báo, không chứng minh relay vật lý đã chuyển. Không hỗ trợ điều khiển bơm, khóa cửa, thiết bị nguy hiểm, lịch tự động hoặc chạy lệnh shell. Điều hòa đặt nhiệt độ ở chế độ cool, yêu cầu tích hợp hỗ trợ và hệ đơn vị Home Assistant là °C; nếu không xác nhận được hệ đơn vị, không gửi lệnh đặt nhiệt độ.
 Arduino/ESP32: v0.5 kết nối gián tiếp qua entity Home Assistant (ESPHome/MQTT). Có mẫu examples/esphome-room-sensors.yaml cho ESP32 dev board + DHT22 riêng, cần điều chỉnh board/pin và khai báo secrets trong ESPHome. Không nạp mẫu này lên Arduino UNO đang tưới cây. Arduino UNO hiện tại cần biết giao thức serial/firmware thực tế để viết bridge; chưa tích hợp USB trực tiếp. Không đấu điện lưới vào Arduino/ESP32; dùng thiết bị thương mại phù hợp và thợ điện.
 Debian: chạy lại sudo bash install.sh; cấu hình tại /etc/hung-ai/config.json (installer giữ config cũ). Không cần cài HA trên laptop nếu đã có HA trong LAN. ISO v0.5 vẫn live CLI thử nghiệm, chưa có installer. CI kiểm tra demo, khóa, API, giới hạn lệnh và HA giả lập; chưa kiểm thử thiết bị thật.
+
+## v0.6 — tối ưu i3-7130U / RAM 8 GB
+Đóng Core/Voice, git pull origin main, START-WINDOWS.cmd. Không cần thư viện mới. Giữ Qwen 1.5B, 2 luồng CPU và DB. Dashboard đo CPU toàn hệ thống, RAM khả dụng, uptime, trạng thái nạp mô hình theo /api/ps. CPU lấy hai mẫu cách nhau >=1 giây. Ẩn tab dừng polling. Cache model tối đa 5 giây.
+- Nạp trước AI và Giải phóng AI: thủ công, xác nhận bằng /api/ps, không xóa model trên đĩa. Keep-alive theo profile.
+- Guard RAM: từ chối suy luận nếu RAM khả dụng dưới 768 MB hoặc model chưa nạp và dưới 1100/1800/3000 MB theo Lite/Balanced/Quality. Nếu chạy được nhưng dưới 1800 MB, giảm context tối đa 1536 và output tối đa 80 token. Ngưỡng ước lượng, không bảo đảm tránh OOM. Không tự chuyển model, không đóng ứng dụng. adaptive_performance=false chỉ tắt giảm context/output, vẫn giữ guard.
+- Một tác vụ LLM cùng lúc; yêu cầu khác nhận phản hồi bận; lệnh nội bộ vẫn hoạt động. Đóng stream giải phóng khóa.
+- Voice: cần 3 block vượt ngưỡng liên tục (~90 ms) để giảm kích hoạt nhiễu ngắn. Hàng đợi tối đa 3 câu, luồng phát riêng để đọc stream đồng thời. Log STT, FIRST SPEECH QUEUED (lúc bắt đầu xử lý câu phát đầu, không phải lúc nghe âm thanh), tổng phản hồi kể cả phát. Vẫn half-duplex, không chen ngang bằng giọng nói. Có thể cạnh tranh CPU trên máy 2 nhân.
+- Debian tiếp tục dùng systemd restart khi lỗi. Chưa có watchdog Windows tự restart, đo nhiệt độ/điện năng. Chưa benchmark laptop thật, chưa xác minh ISO boot. CI kiểm thử guard, khóa, nạp/giải phóng có xác nhận, CPU math, phát câu theo thứ tự và lỗi loa.

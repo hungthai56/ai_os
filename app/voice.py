@@ -4,6 +4,7 @@ import argparse, collections, io, json, os, re, time, wave, logging, unicodedata
 from pathlib import Path
 from urllib.request import Request, urlopen
 from core import config,norm,local_json
+from speech_pipeline import play_stream
 
 BASE='http://127.0.0.1:8765'
 WAKE=re.compile(r'\b(?:hey\s+)?hung\s*(?:ai|a i|ay)(?:\s+oi)?\b')
@@ -61,14 +62,15 @@ def main():
     sd.check_input_settings(device=mic,channels=1,dtype='float32',samplerate=rate)
     model=WhisperModel(str(data/'models'/'whisper'),device='cpu',compute_type='int8',cpu_threads=threads)
     def record(wait):
-        pre=collections.deque(maxlen=10); frames=[]; quiet=0; started=False; begin=time.monotonic()
+        pre=collections.deque(maxlen=10); frames=[]; quiet=0; started=False; begin=time.monotonic(); loud=0
         with sd.InputStream(samplerate=rate,channels=1,dtype='float32',blocksize=block,device=mic) as stream:
             while len(frames)<500 and (started or time.monotonic()-begin<wait):
                 frame,overflow=stream.read(block); frame=frame[:,0].copy(); rms=float(np.sqrt(np.mean(frame**2)))
                 if overflow: logging.warning('Audio buffer overflow')
                 if not started:
                     pre.append(frame)
-                    if rms>=threshold: started=True; frames=list(pre)
+                    loud=loud+1 if rms>=threshold else 0
+                    if loud>=3: started=True; frames=list(pre)
                 else:
                     frames.append(frame); quiet=quiet+1 if rms<threshold else 0
                     if quiet>=silence_blocks: break
@@ -96,15 +98,11 @@ def main():
                 logging.info('WAKE'); speak('Tôi đang nghe.'); active_until=time.monotonic()+followup; continue
             if norm(command).strip(' .!?') in ('tam biet','dung nghe','thoi duoc roi','ngung nghe','khong can nua'):
                 active_until=0; speak('Vâng.'); continue
-            logging.info('THINKING'); buffer=''
-            for delta in stream_chat(command):
-                buffer+=delta
-                chunks,buffer=split_sentence(buffer)
-                for chunk in chunks: speak(chunk)
-            chunks,_=split_sentence(buffer,True)
-            for chunk in chunks: speak(chunk)
+            logging.info('THINKING'); started=time.monotonic()
+            play_stream(stream_chat(command),speak,split_sentence,on_first=lambda:logging.info('FIRST SPEECH QUEUED %.2fs',time.monotonic()-started))
+            logging.info('RESPONSE INCLUDING PLAYBACK %.2fs',time.monotonic()-started)
             active_until=time.monotonic()+followup; logging.info('FOLLOWUP')
-        except (OSError,ValueError,sd.PortAudioError) as e:
+        except (OSError,ValueError,RuntimeError,sd.PortAudioError) as e:
             logging.warning('Voice I/O: %s',e); active_until=0; time.sleep(3)
 if __name__=='__main__':
     try: main()

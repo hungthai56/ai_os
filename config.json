@@ -14,5 +14,6 @@
     "mode": "demo",
     "url": "",
     "entities": {}
-  }
+  },
+  "adaptive_performance": true
 }
