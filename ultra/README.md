@@ -11,3 +11,6 @@ Live overlay (network credentials, desktop tweaks) volatile; data store persists
 
 ## Boot validation hotfix
 The first generated ISO passed checksum/upload but did not pass desktop boot verification. Minimal live image now explicitly includes user-setup and session packages; LightDM waits for live-config. The workflow publishes the ISO only after the QEMU desktop smoke check succeeds. If boot fails, the serial log includes service/session diagnostics. This is not yet physical USB/UEFI validation.
+
+## QEMU diagnostics revision
+The second image built successfully, but desktop readiness timed out. The next build checks Core inside the Debian chroot, attempts KVM on CI when available, uses a separate virtio serial diagnostics channel (with console fallback), records progress snapshots and a screen capture. The ISO publication gate remains required. The earlier logs do not prove whether the login, browser, or Core caused the timeout; do not treat this change as a verified physical boot fix.

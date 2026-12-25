@@ -88,6 +88,18 @@ id hungai >/dev/null 2>&1 || useradd --uid 950 --gid hungai --home-dir /var/lib/
 test "$(id -u hungai)" = 950
 test "$(id -g hungai)" = 950
 install -d -o hungai -g hungai -m 0700 /var/lib/hung-ai
+# Test Core using the actual Debian Python interpreter and service UID.
+runuser -u hungai -- /usr/bin/python3 - <<'PY'
+import sys,tempfile,json
+sys.path.insert(0,'/opt/hung-ai/app')
+from core import Core
+with tempfile.TemporaryDirectory() as data:
+    cfg=json.load(open('/etc/hung-ai/config.json',encoding='utf-8'))
+    c=Core(data,cfg)
+    assert c.execute('Mấy giờ rồi?')['kind']=='action'
+    assert c.execute('Nhắc tôi sau 1 phút uống nước')['kind']=='action'
+print('HUNG_ULTRA_CORE_CHROOT_OK')
+PY
 install -d -m 0755 /etc/systemd/system/hung-ai.service.d
 printf '[Service]\nEnvironment=HUNG_SPEAKER_ONLY=1\n' >/etc/systemd/system/hung-ai.service.d/ultra.conf
 install -d -m 0700 /mnt/hung-physical /mnt/hung-volume

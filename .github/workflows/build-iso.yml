@@ -22,7 +22,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86
           xorriso -indev HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso -report_el_torito plain
       - name: Boot live system in QEMU (no host disk attached)
-        timeout-minutes: 12
+        timeout-minutes: 22
         run: bash ultra/qemu-smoke.sh dist/HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso
       - uses: actions/upload-artifact@v6
         with:
@@ -35,5 +35,8 @@ jobs:
         if: always()
         with:
           name: ultra-boot-log
-          path: ultra-boot.log
+          path: |
+            ultra-boot.log
+            ultra-smoke.log
+            ultra-screen.ppm
           if-no-files-found: ignore

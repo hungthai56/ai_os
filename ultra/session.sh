@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 [ "$(id -u)" != 0 ] || exit 1
+if grep -qw hung.ultra.smoke /proc/cmdline; then
+  mkdir -p "$HOME/.local/state/hung-ultra"
+  exec >>"$HOME/.local/state/hung-ultra/session.log" 2>&1
+  echo 'Starting desktop session'
+fi
 export XDG_CURRENT_DESKTOP=HungAI
 export GTK_THEME=Adwaita:dark
 export XDG_DATA_DIRS=/usr/local/share:/usr/share
