@@ -21,3 +21,10 @@ class UltraLayoutTests(unittest.TestCase):
             self.assertIn('ConditionPathIsMountPoint=/var/lib/hung-ai',s)
             self.assertIn('NoNewPrivileges=yes',s)
         self.assertIn('OLLAMA_HOST=127.0.0.1:11434',(ROOT/'ultra/hung-ultra-ollama.service').read_text(encoding='utf-8'))
+
+    def test_live_login_dependencies_and_artifact_gate(self):
+        build=(ROOT/'iso/build.sh').read_text(encoding='utf-8')
+        self.assertIn('\nuser-setup\n',build)
+        self.assertIn('After=live-config.service',build)
+        workflow=(ROOT/'.github/workflows/build-iso.yml').read_text(encoding='utf-8')
+        self.assertLess(workflow.index('Boot live system in QEMU'),workflow.index('name: HungAI-OS-Ultra-Lite-v0.13-preview-amd64'))

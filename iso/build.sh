@@ -10,13 +10,17 @@ apt-get install -y --no-install-recommends python3 live-build debootstrap xorris
 cd "$WORK"
 lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_ULTRA --bootappend-live 'boot=live components username=hung live-config.nocomponents=lightdm timezone=Asia/Ho_Chi_Minh'
 D=config/includes.chroot
-mkdir -p config/package-lists "$D/opt/hung-ai/app" "$D/opt/hung-ai/ultra" "$D/etc/hung-ai" "$D/etc/systemd/system" "$D/etc/lightdm/lightdm.conf.d" "$D/usr/share/xsessions" "$D/usr/local/bin" "$D/usr/local/sbin" "$D/usr/share/applications" config/hooks/normal
+mkdir -p config/package-lists "$D/opt/hung-ai/app" "$D/opt/hung-ai/ultra" "$D/etc/hung-ai" "$D/etc/systemd/system" "$D/etc/lightdm/lightdm.conf.d" "$D/etc/systemd/system/lightdm.service.d" "$D/usr/share/xsessions" "$D/usr/local/bin" "$D/usr/local/sbin" "$D/usr/share/applications" config/hooks/normal
 cat >config/package-lists/hung-ultra.list.chroot <<'EOF'
 python3
 python3-venv
 ca-certificates
 curl
 sudo
+user-setup
+locales
+libpam-systemd
+dbus-user-session
 network-manager
 network-manager-gnome
 firmware-iwlwifi
@@ -71,6 +75,7 @@ install -m 0755 "$ROOT/ultra/setup-user.sh" "$D/opt/hung-ai/ultra/setup-user.sh"
 install -m 0755 "$ROOT/ultra/boot-check.sh" "$D/opt/hung-ai/ultra/boot-check.sh"
 install -m 0644 "$ROOT/ultra/session.desktop" "$D/usr/share/xsessions/hung-ultra.desktop"
 install -m 0644 "$ROOT/ultra/90-ultra.conf" "$D/etc/lightdm/lightdm.conf.d/90-ultra.conf"
+printf '[Unit]\nAfter=live-config.service\nRequires=live-config.service\n' >"$D/etc/systemd/system/lightdm.service.d/hung-live.conf"
 for file in ai files wifi audio storage setup terminal power; do
   install -m 0644 "$ROOT/ultra/$file.desktop" "$D/usr/share/applications/hung-$file.desktop"
 done

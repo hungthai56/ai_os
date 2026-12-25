@@ -7,7 +7,7 @@ export XDG_DATA_DIRS=/usr/local/share:/usr/share
 mkdir -p "$HOME/.config/openbox"
 cp /opt/hung-ai/ultra/menu.xml "$HOME/.config/openbox/menu.xml"
 cp /opt/hung-ai/ultra/rc.xml "$HOME/.config/openbox/rc.xml"
-xsetroot -solid '#111419'
+xsetroot -solid '#111419' || true
 xset s 600 600 || true
 xset +dpms || true
 xset dpms 0 0 900 || true

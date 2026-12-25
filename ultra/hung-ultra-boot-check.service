@@ -4,6 +4,6 @@ After=lightdm.service hung-ai.service
 [Service]
 Type=oneshot
 ExecStart=/opt/hung-ai/ultra/boot-check.sh
-TimeoutStartSec=180
+TimeoutStartSec=600
 [Install]
 WantedBy=graphical.target

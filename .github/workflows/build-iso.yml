@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build inside Debian 13 container
         run: docker run --rm --privileged -v "$GITHUB_WORKSPACE:/src" debian:13 bash /src/iso/build.sh
       - name: Verify ISO checksum and boot catalog
@@ -21,17 +21,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86
           xorriso -indev HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso -report_el_torito plain
-      - uses: actions/upload-artifact@v4
+      - name: Boot live system in QEMU (no host disk attached)
+        timeout-minutes: 12
+        run: bash ultra/qemu-smoke.sh dist/HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso
+      - uses: actions/upload-artifact@v6
         with:
           name: HungAI-OS-Ultra-Lite-v0.13-preview-amd64
           path: dist/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
-      - name: Boot live system in QEMU (no host disk attached)
-        timeout-minutes: 12
-        run: bash ultra/qemu-smoke.sh dist/HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: ultra-boot-log
