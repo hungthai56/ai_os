@@ -7,5 +7,5 @@
 <item label="Chọn HDD dữ liệu"><action name="Execute"><command>xterm -hold -e sudo /usr/local/sbin/hung-ai-storage</command></action></item>
 <item label="Cài AI và giọng đọc"><action name="Execute"><command>xterm -hold -e sudo /usr/local/sbin/hung-ai-setup</command></action></item>
 <item label="Terminal"><action name="Execute"><command>xterm</command></action></item>
-<item label="Tắt máy"><action name="Execute"><command>zenity --question --text='Tắt máy HUNG AI OS?' &amp;&amp; systemctl poweroff</command></action></item>
+<item label="Tắt máy"><action name="Execute"><command>sh -c "zenity --question --text='Tắt máy HUNG AI OS?' &amp;&amp; systemctl poweroff"</command></action></item>
 </menu></openbox_menu>

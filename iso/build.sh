@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d /var/tmp/hung-ultra-build.XXXXXX)
 apt-get update
-apt-get install -y --no-install-recommends live-build debootstrap xorriso squashfs-tools isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools
+apt-get install -y --no-install-recommends python3 live-build debootstrap xorriso squashfs-tools isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools
 cd "$WORK"
 lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_ULTRA --bootappend-live 'boot=live components username=hung live-config.nocomponents=lightdm timezone=Asia/Ho_Chi_Minh'
 D=config/includes.chroot

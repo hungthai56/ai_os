@@ -46,7 +46,7 @@ class NanoProcess:
         except (OSError,ValueError,TimeoutError):
             self.close();raise
     def release_idle(self):
-        if self.proc is not None and time.monotonic()-self.last_used>self.idle_seconds:self.close()
+        if self.proc is not None and time.monotonic()-self.last_used>=self.idle_seconds:self.close()
     def close(self):
         proc=self.proc;self.proc=None;self.results=None
         if proc is None:return

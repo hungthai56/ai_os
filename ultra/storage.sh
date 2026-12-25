@@ -61,8 +61,11 @@ else
     [[ $ok == CREATE-FILE ]] || exit 1
     # Exclusive file creation: never replace an existing file or symlink.
     (set -o noclobber; : >"$img")
-    fallocate -l "${size}G" "$img"
     [[ -f $img && ! -L $img && ! -b $img ]] || exit 1
+    if ! fallocate -l "${size}G" "$img"; then
+      # Some NTFS drivers lack fallocate; allocate only this confirmed new file.
+      dd if=/dev/zero of="$img" bs=16M count=$((10#$size*64)) conv=notrunc status=progress
+    fi
     mkfs.ext4 -F -L HUNGDATA "$img"
   fi
   [[ -f $img && ! -L $img && $(blkid -p -s TYPE -o value "$img") == ext4 && $(blkid -p -s LABEL -o value "$img") == HUNGDATA ]] || { echo 'Existing file is not a recognized HungAI container. Nothing overwritten.'; exit 1; }
