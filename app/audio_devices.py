@@ -1,5 +1,5 @@
 """Select usable PortAudio endpoints without opening a recording stream."""
-import math
+import math,platform
 
 class AudioConfigurationError(ValueError):
     pass
@@ -47,7 +47,8 @@ def select(sd,direction,configured=None,preferred_rate=16000):
                 try:checker(device=d['index'],channels=channels,dtype=dtype,samplerate=rate)
                 except Exception:continue
                 return {**d,'selected_rate':rate,'channels':channels}
-    raise AudioConfigurationError('No compatible '+direction+' device. Check Windows Sound settings, microphone privacy, driver, or remote desktop audio. Run AUDIO-DEVICES.cmd.')
+    hint='Check Windows Sound, microphone privacy and driver. Run AUDIO-DEVICES.cmd.' if platform.system()=='Windows' else 'Check Linux ALSA/PipeWire, audio device permissions and driver.' if platform.system()=='Linux' else 'Check audio device settings and driver.'
+    raise AudioConfigurationError('No compatible '+direction+' device. '+hint)
 
 def resample(samples,source_rate,target_rate,np):
     """Convert mono PCM using interpolation; simple low-pass box averaging for integer downsampling."""

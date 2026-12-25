@@ -24,6 +24,7 @@ for i in $(seq 1 120); do
   if curl -fsS --max-time 2 http://127.0.0.1:8765/api/health >/dev/null 2>&1 &&
     id hung >/dev/null 2>&1 && pgrep -u hung -x openbox >/dev/null &&
     pgrep -u hung -x chromium >/dev/null && pgrep -u hung -x tint2 >/dev/null &&
+    test -S /run/hung-audio/bridge.sock &&
     curl -fsS --max-time 3 http://127.0.0.1:8765/ | grep -q 'HUNG AI OS'; then
     snapshot
     echo 'HUNG_ULTRA_READY'

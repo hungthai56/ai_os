@@ -26,7 +26,7 @@ python3 -m venv "$R/bootstrap"
 UV="$R/bootstrap/bin/uv"
 "$UV" python install 3.12
 [[ -x "$R/voice/bin/python" ]] || "$UV" venv --python 3.12 "$R/voice"
-"$UV" pip install --python "$R/voice/bin/python" 'numpy>=1.26,<3' 'sounddevice>=0.5,<1' 'piper-tts>=1.3,<2'
+"$UV" pip install --python "$R/voice/bin/python" 'numpy>=1.26,<3' 'sounddevice>=0.5,<1' 'piper-tts>=1.3,<2' 'edge-tts==7.4.2' 'av>=12,<20'
 [[ -x "$R/vieneu/bin/python" ]] || "$UV" venv --python 3.12 "$R/vieneu"
 "$UV" pip install --python "$R/vieneu/bin/python" 'vieneu==3.5.4'
 "$R/voice/bin/python" - <<'PY'

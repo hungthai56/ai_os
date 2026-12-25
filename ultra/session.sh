@@ -11,7 +11,7 @@ export GTK_THEME=Adwaita:dark
 export XDG_DATA_DIRS=/usr/local/share:/usr/share
 mkdir -p "$HOME/.config/openbox"
 cp /opt/hung-ai/ultra/menu.xml "$HOME/.config/openbox/menu.xml"
-cp /opt/hung-ai/ultra/rc.xml "$HOME/.config/openbox/rc.xml"
+cp /opt/hung-ai/ultra/merged-rc.xml "$HOME/.config/openbox/rc.xml"
 xsetroot -solid '#111419' || true
 xset s 600 600 || true
 xset +dpms || true
@@ -21,6 +21,9 @@ profile="$HOME/.cache/hung-browser"
 mkdir -p "$profile"
 lxpolkit &
 nm-applet &
+# PipeWire is a per-desktop-session service; never run it as root.
+systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service || true
+python3 /opt/hung-ai/app/linux_audio.py --serve &
 tint2 -c /opt/hung-ai/ultra/tint2rc &
 python3 /opt/hung-ai/app/kiosk_media.py "$profile" &
 # Start browser only after Openbox has a chance to manage windows.

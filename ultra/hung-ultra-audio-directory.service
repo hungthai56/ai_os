@@ -1,0 +1,11 @@
+[Unit]
+Description=Create restricted Hung AI desktop audio socket directory
+After=live-config.service
+Before=lightdm.service
+Requires=live-config.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/install -d -o hung -g audio -m 2750 /run/hung-audio
+RemainAfterExit=yes
+[Install]
+WantedBy=graphical.target

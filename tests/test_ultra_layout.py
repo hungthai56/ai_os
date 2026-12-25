@@ -27,4 +27,4 @@ class UltraLayoutTests(unittest.TestCase):
         self.assertIn('\nuser-setup\n',build)
         self.assertIn('After=live-config.service',build)
         workflow=(ROOT/'.github/workflows/build-iso.yml').read_text(encoding='utf-8')
-        self.assertLess(workflow.index('Boot live system in QEMU'),workflow.index('name: HungAI-OS-Ultra-Lite-v0.13-preview-amd64'))
+        self.assertLess(workflow.index('Boot live system in QEMU'),workflow.index('name: HungAI-OS-Ultra-Lite-v0.14-preview-amd64'))

@@ -75,11 +75,13 @@ def run_speaker(speak,reporter,preview=None,reminders=False,on_idle=None):
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--devices',action='store_true'); p.add_argument('--test-speaker',action='store_true'); p.add_argument('--speaker-only',action='store_true'); a=p.parse_args()
+    bridge=a.speaker_only and os.environ.get('HUNG_AUDIO_BRIDGE')=='1' and os.name!='nt'
     try:
         import numpy as np
-        import sounddevice as sd
+        if not bridge:import sounddevice as sd
+        else:from linux_audio import play as desktop_play
     except (ImportError,OSError) as exc:
-        raise SystemExit('Voice dependencies unavailable: '+str(exc)+'. Run REPAIR-VOICE-WINDOWS.cmd or setup-voice.sh.') from None
+        raise SystemExit('Voice dependencies unavailable: '+str(exc)+'. '+('Run REPAIR-VOICE-WINDOWS.cmd.' if os.name=='nt' else 'Run Linux voice setup.')) from None
     if a.devices:
         from audio_probe import main as probe
         probe(); return
@@ -94,12 +96,15 @@ def main():
             mic=input_info['index']; rate=input_info['selected_rate']; block=max(1,round(rate*.03))
             print(f"Microphone: [{mic}] {input_info['name']} ({rate} Hz, {input_info['channels']} ch)",flush=True)
         voice_config=json.loads((data/'models'/'vi_VN-vais1000-medium.onnx.json').read_text(encoding='utf-8'))
-        output_info=select(sd,'output',speaker,int(voice_config.get('audio',{}).get('sample_rate',22050)))
-        speaker=output_info['index']
-        print(f"Speaker: [{speaker}] {output_info['name']} ({output_info['selected_rate']} Hz, {output_info['channels']} ch)",flush=True)
+        if bridge:
+            print('Speaker: Linux PipeWire desktop default output',flush=True)
+        else:
+            output_info=select(sd,'output',speaker,int(voice_config.get('audio',{}).get('sample_rate',22050)))
+            speaker=output_info['index']
+            print(f"Speaker: [{speaker}] {output_info['name']} ({output_info['selected_rate']} Hz, {output_info['channels']} ch)",flush=True)
     except (AudioConfigurationError,OSError,ValueError) as exc:
         print('AUDIO CONFIGURATION ERROR: '+str(exc),flush=True)
-        print('Core can still be used with the keyboard. Run AUDIO-DEVICES.cmd.',flush=True)
+        print('Core can still be used with the keyboard. '+('Run AUDIO-DEVICES.cmd.' if os.name=='nt' else 'Check Linux audio devices / Hung AI hardware diagnostics.'),flush=True)
         raise SystemExit(2) from None
     tts=NaturalVoice(cfg,data,np,log=lambda msg:print(msg,flush=True))
     atexit.register(tts.close)
@@ -122,9 +127,12 @@ def main():
                 if not tts.reason:tts.reason='synthesis_error'
                 publish_tts();raise ValueError('Voice synthesis failed: '+tts.reason) from None
             try:
-                audio=resample(audio,source_rate,output_info['selected_rate'],np)
-                if output_info['channels']==2:audio=np.repeat(audio[:,None],2,axis=1)
-                sd.play(audio,output_info['selected_rate'],device=speaker,blocking=True)
+                if bridge:
+                    desktop_play(np.asarray(audio,dtype='<i2').tobytes(),source_rate)
+                else:
+                    audio=resample(audio,source_rate,output_info['selected_rate'],np)
+                    if output_info['channels']==2:audio=np.repeat(audio[:,None],2,axis=1)
+                    sd.play(audio,output_info['selected_rate'],device=speaker,blocking=True)
             except Exception:
                 tts.actual=None;tts.reason='playback_error';publish_tts()
                 raise ValueError('Audio playback failed') from None

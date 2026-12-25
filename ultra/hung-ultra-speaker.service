@@ -1,6 +1,6 @@
 [Unit]
 Description=Hung AI Ultra Vietnamese speaker only
-After=hung-ai.service sound.target
+After=hung-ai.service sound.target hung-ultra-audio-directory.service
 Requires=hung-ai.service
 ConditionPathIsMountPoint=/var/lib/hung-ai
 ConditionPathExists=/var/lib/hung-ai/runtime/voice-ready
@@ -10,6 +10,7 @@ Group=hungai
 SupplementaryGroups=audio
 Environment=HOME=/var/lib/hung-ai
 Environment=HUNG_DATA=/var/lib/hung-ai
+Environment=HUNG_AUDIO_BRIDGE=1
 Environment=HUNG_VIENEU_PYTHON=/var/lib/hung-ai/runtime/vieneu/bin/python
 Environment=HF_HOME=/var/lib/hung-ai/cache/huggingface
 Environment=HF_HUB_OFFLINE=1

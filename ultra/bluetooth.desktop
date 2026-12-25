@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth
+Exec=blueman-manager
+Icon=bluetooth
+Terminal=false

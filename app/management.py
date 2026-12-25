@@ -116,8 +116,21 @@ class Management:
         p=self.backups/name
         return p if p.is_file() and not p.is_symlink() else None
     def audio(self):
-        py=Path('/opt/hung-ai/venv/bin/python')
-        args=[str(py) if os.name!='nt' and py.is_file() else sys.executable,str(Path(__file__).with_name('audio_probe.py'))]
+        if sys.platform.startswith('linux') and os.environ.get('HUNG_AUDIO_BRIDGE')=='1':
+            from linux_audio import request
+            from audio_probe import alsa_probe
+            try:
+                result=request({'op':'probe'})
+                self.event('audio_probe',True)
+                return result
+            except (OSError,ValueError,KeyError):
+                result=alsa_probe()
+                result['note']='Phiên âm thanh PipeWire chưa sẵn sàng. '+result.get('note','')
+                self.event('audio_probe',False)
+                return result
+        candidates=(self.directory/'runtime/voice/bin/python',Path('/opt/hung-ai/venv/bin/python'))
+        py=next((p for p in candidates if p.is_file()),None) if os.name!='nt' else None
+        args=[str(py) if py else sys.executable,str(Path(__file__).with_name('audio_probe.py'))]
         try:
             p=subprocess.run(args,capture_output=True,encoding='utf-8',errors='replace',timeout=10,env={**os.environ,'PYTHONIOENCODING':'utf-8'})
             if p.returncode: raise ValueError('probe failed')

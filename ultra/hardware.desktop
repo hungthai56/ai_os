@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Kiểm tra phần cứng
+Exec=xterm -hold -e hung-hardware-check
+Icon=utilities-system-monitor
+Terminal=false

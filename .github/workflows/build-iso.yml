@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['iso/**', 'ultra/**', '.github/workflows/build-iso.yml']
+    paths: ['iso/**', 'ultra/**', 'app/**', 'config.json', '.github/workflows/build-iso.yml']
 permissions:
   contents: read
 jobs:
@@ -20,13 +20,13 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86
-          xorriso -indev HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso -report_el_torito plain
+          xorriso -indev HungAI-OS-Ultra-Lite-v0.14-preview-amd64.iso -report_el_torito plain
       - name: Boot live system in QEMU (no host disk attached)
         timeout-minutes: 22
-        run: bash ultra/qemu-smoke.sh dist/HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso
+        run: bash ultra/qemu-smoke.sh dist/HungAI-OS-Ultra-Lite-v0.14-preview-amd64.iso
       - uses: actions/upload-artifact@v6
         with:
-          name: HungAI-OS-Ultra-Lite-v0.13-preview-amd64
+          name: HungAI-OS-Ultra-Lite-v0.14-preview-amd64
           path: dist/
           compression-level: 0
           if-no-files-found: error
