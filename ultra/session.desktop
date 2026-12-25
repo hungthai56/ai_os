@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hung AI Ultra Lite
+Comment=Lightweight personal AI desktop
+Exec=/usr/local/bin/hung-ultra-session
+Type=Application
+DesktopNames=HungAI

@@ -1,27 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $EUID == 0 && $(uname -m) == x86_64 ]] || exit 1
+[[ $EUID == 0 && $(uname -m) == x86_64 ]] || { echo 'Build as root in Debian 13 amd64'; exit 1; }
 . /etc/os-release
-[[ ${ID:-} == debian && ${VERSION_ID:-} == 13 ]] || exit 1
+[[ $ID == debian && $VERSION_ID == 13 ]] || exit 1
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/hung-ai-build.XXXXXX")
+WORK=$(mktemp -d /var/tmp/hung-ultra-build.XXXXXX)
 apt-get update
-apt-get install -y live-build debootstrap xorriso squashfs-tools
+apt-get install -y --no-install-recommends live-build debootstrap xorriso squashfs-tools isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools
 cd "$WORK"
-lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_OS_010 --bootappend-live 'boot=live components username=hung live-config.nocomponents=lightdm timezone=Asia/Ho_Chi_Minh'
-mkdir -p config/package-lists config/includes.chroot/opt/hung-ai/app config/includes.chroot/opt/hung-ai/systemd config/includes.chroot/usr/local/bin config/includes.chroot/etc/hung-ai config/hooks/normal
-cat >config/package-lists/hung-ai.list.chroot <<'EOF'
+lb config --mode debian --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas 'main contrib non-free non-free-firmware' --apt-recommends false --debian-installer none --iso-volume HUNG_AI_ULTRA --bootappend-live 'boot=live components username=hung live-config.nocomponents=lightdm timezone=Asia/Ho_Chi_Minh'
+D=config/includes.chroot
+mkdir -p config/package-lists "$D/opt/hung-ai/app" "$D/opt/hung-ai/ultra" "$D/etc/hung-ai" "$D/etc/systemd/system" "$D/etc/lightdm/lightdm.conf.d" "$D/usr/share/xsessions" "$D/usr/local/bin" "$D/usr/local/sbin" "$D/usr/share/applications" config/hooks/normal
+cat >config/package-lists/hung-ultra.list.chroot <<'EOF'
 python3
+python3-venv
 ca-certificates
 curl
 sudo
 network-manager
+network-manager-gnome
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
 firmware-amd-graphics
 firmware-misc-nonfree
 alsa-utils
+libportaudio2
+libasound2-plugins
 xserver-xorg
 xserver-xorg-input-libinput
 x11-xserver-utils
@@ -34,34 +39,64 @@ chromium
 chromium-sandbox
 dbus-x11
 fonts-noto-core
+tint2
+pcmanfm
+gvfs
+udisks2
+lxpolkit
+lxappearance
+adwaita-icon-theme
+xterm
+zenity
+e2fsprogs
+ntfs-3g
+zstd
+zram-tools
 EOF
-cp "$ROOT"/app/*.py "$ROOT"/app/index.html config/includes.chroot/opt/hung-ai/app/
-cp "$ROOT"/systemd/*.service config/includes.chroot/opt/hung-ai/systemd/
-cp "$ROOT"/{setup-model.sh,setup-voice.sh,setup-vision.sh,requirements-voice.txt,requirements-vision.txt} config/includes.chroot/opt/hung-ai/
-chmod +x config/includes.chroot/opt/hung-ai/*.sh
-cp "$ROOT/config.json" config/includes.chroot/etc/hung-ai/
-mkdir -p config/includes.chroot/opt/hung-ai/kiosk
-cp "$ROOT"/kiosk/* config/includes.chroot/opt/hung-ai/kiosk/
-install -m 0755 "$ROOT/kiosk/hung-ai-audio-devices.sh" config/includes.chroot/usr/local/bin/hung-ai-audio-devices
-printf '#!/bin/sh\nexec /usr/bin/python3 /opt/hung-ai/app/cli.py "$@"\n' >config/includes.chroot/usr/local/bin/hung-ai
-chmod +x config/includes.chroot/usr/local/bin/hung-ai
-cat >config/hooks/normal/0900-hung-ai.hook.chroot <<'EOF'
+cp "$ROOT"/app/*.py "$ROOT"/app/index.html "$D/opt/hung-ai/app/"
+cp "$ROOT"/ultra/* "$D/opt/hung-ai/ultra/"
+cp "$ROOT/config.json" "$D/etc/hung-ai/config.json"
+python3 - "$D/etc/hung-ai/config.json" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1]);cfg=json.loads(p.read_text());cfg.update(model='qwen3:1.7b',tts_engine='nano_trucly',tts_speed=.9);p.write_text(json.dumps(cfg,indent=2)+'\n')
+PY
+install -m 0644 "$ROOT/systemd/hung-ai.service" "$D/etc/systemd/system/"
+install -m 0644 "$ROOT"/ultra/*.service "$D/etc/systemd/system/"
+install -m 0755 "$ROOT/ultra/session.sh" "$D/usr/local/bin/hung-ultra-session"
+install -m 0755 "$ROOT/ultra/open-ai.sh" "$D/usr/local/bin/hung-open-ai"
+install -m 0755 "$ROOT/ultra/storage.sh" "$D/usr/local/sbin/hung-ai-storage"
+install -m 0755 "$ROOT/ultra/setup.sh" "$D/usr/local/sbin/hung-ai-setup"
+install -m 0755 "$ROOT/ultra/setup-user.sh" "$D/opt/hung-ai/ultra/setup-user.sh"
+install -m 0755 "$ROOT/ultra/boot-check.sh" "$D/opt/hung-ai/ultra/boot-check.sh"
+install -m 0644 "$ROOT/ultra/session.desktop" "$D/usr/share/xsessions/hung-ultra.desktop"
+install -m 0644 "$ROOT/ultra/90-ultra.conf" "$D/etc/lightdm/lightdm.conf.d/90-ultra.conf"
+for file in ai files wifi audio storage setup terminal power; do
+  install -m 0644 "$ROOT/ultra/$file.desktop" "$D/usr/share/applications/hung-$file.desktop"
+done
+cat >config/hooks/normal/0900-hung-ultra.hook.chroot <<'EOF'
 #!/bin/sh
 set -eu
-getent group hungai >/dev/null || groupadd --system hungai
-id hungai >/dev/null 2>&1 || useradd --system --gid hungai --home-dir /var/lib/hung-ai --shell /usr/sbin/nologin hungai
+# Fixed IDs keep permissions stable across builds. Fail on collisions.
+getent group hungai >/dev/null || groupadd --gid 950 hungai
+id hungai >/dev/null 2>&1 || useradd --uid 950 --gid hungai --home-dir /var/lib/hung-ai --shell /usr/sbin/nologin hungai
+test "$(id -u hungai)" = 950
+test "$(id -g hungai)" = 950
 install -d -o hungai -g hungai -m 0700 /var/lib/hung-ai
-install -m 0644 /opt/hung-ai/systemd/*.service /etc/systemd/system/
-bash /opt/hung-ai/kiosk/install-files.sh
-systemctl enable hung-ai.service NetworkManager.service lightdm.service
+install -d -m 0755 /etc/systemd/system/hung-ai.service.d
+printf '[Service]\nEnvironment=HUNG_SPEAKER_ONLY=1\n' >/etc/systemd/system/hung-ai.service.d/ultra.conf
+install -d -m 0700 /mnt/hung-physical /mnt/hung-volume
+printf 'ALGO=lz4\nPERCENT=25\n' >/etc/default/zramswap
+systemctl enable hung-ai.service NetworkManager.service lightdm.service hung-ultra-boot-check.service
 systemctl set-default graphical.target
-printf '\nHUNG AI OS 0.10 — KIOSK LIVE PREVIEW. Ctrl+Alt+F2 for terminal. No disk installer.\n' >>/etc/issue
 EOF
-chmod +x config/hooks/normal/0900-hung-ai.hook.chroot
+chmod 0755 config/hooks/normal/0900-hung-ultra.hook.chroot
 lb build
 ISO=$(find "$WORK" -maxdepth 1 -name '*.iso' -print -quit)
 [[ -n $ISO && -s $ISO ]]
+# Fail if the ISO is larger than 4 GiB. Models are deliberately not included.
+[[ $(stat -c %s "$ISO") -le 4294967296 ]] || { echo 'ISO exceeds 4 GiB target'; exit 1; }
 mkdir -p "$ROOT/dist"
-cp "$ISO" "$ROOT/dist/HungAI-OS-v0.10-live-amd64.iso"
+cp "$ISO" "$ROOT/dist/HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso"
 cd "$ROOT/dist"
-sha256sum HungAI-OS-v0.10-live-amd64.iso >SHA256SUMS.txt
+sha256sum HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso > SHA256SUMS.txt

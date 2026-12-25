@@ -1,0 +1,27 @@
+[Unit]
+Description=Hung AI Ultra Vietnamese speaker only
+After=hung-ai.service sound.target
+Requires=hung-ai.service
+ConditionPathIsMountPoint=/var/lib/hung-ai
+ConditionPathExists=/var/lib/hung-ai/runtime/voice-ready
+[Service]
+User=hungai
+Group=hungai
+SupplementaryGroups=audio
+Environment=HOME=/var/lib/hung-ai
+Environment=HUNG_DATA=/var/lib/hung-ai
+Environment=HUNG_VIENEU_PYTHON=/var/lib/hung-ai/runtime/vieneu/bin/python
+Environment=HF_HOME=/var/lib/hung-ai/cache/huggingface
+Environment=HF_HUB_OFFLINE=1
+Environment=XDG_CACHE_HOME=/var/lib/hung-ai/cache
+Environment=OMP_NUM_THREADS=2
+ExecStart=/var/lib/hung-ai/runtime/voice/bin/python /opt/hung-ai/app/voice.py --speaker-only
+Restart=on-failure
+RestartPreventExitStatus=2
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/hung-ai
+UMask=0077

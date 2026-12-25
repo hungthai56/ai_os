@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Âm thanh
+Exec=xterm -e alsamixer
+Icon=multimedia-volume-control
+Terminal=false

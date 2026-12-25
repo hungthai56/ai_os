@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Cài AI và giọng đọc
+Exec=xterm -hold -e sudo /usr/local/sbin/hung-ai-setup
+Icon=system-software-install
+Terminal=false

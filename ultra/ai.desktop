@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Hung AI
+Exec=hung-open-ai
+Icon=applications-internet
+Terminal=false

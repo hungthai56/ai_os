@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi
+Exec=nm-connection-editor
+Icon=network-wireless
+Terminal=false

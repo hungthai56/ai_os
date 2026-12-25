@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Tắt máy
+Exec=sh -c "zenity --question --text='Tắt máy HUNG AI OS?' && systemctl poweroff"
+Icon=system-shutdown
+Terminal=false

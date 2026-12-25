@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Tập tin
+Exec=pcmanfm
+Icon=system-file-manager
+Terminal=false

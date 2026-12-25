@@ -1,0 +1,9 @@
+[Unit]
+Description=Hung AI Ultra desktop boot smoke marker
+After=lightdm.service hung-ai.service
+[Service]
+Type=oneshot
+ExecStart=/opt/hung-ai/ultra/boot-check.sh
+TimeoutStartSec=180
+[Install]
+WantedBy=graphical.target

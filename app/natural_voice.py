@@ -112,7 +112,7 @@ class NaturalVoice:
         return read_wav(buf.getvalue(),self.np)
     def nano(self,text):
         root=Path(__file__).resolve().parents[1]
-        python=root/'.venv-vieneu'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+        python=Path(os.environ['HUNG_VIENEU_PYTHON']) if os.environ.get('HUNG_VIENEU_PYTHON') else root/'.venv-vieneu'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
         if not python.is_file():raise ValueError('Run SETUP-VIENEU-WINDOWS.cmd first')
         if self.nano_worker is None:self.nano_worker=NanoProcess(python,Path(__file__).with_name('vieneu_worker.py'))
         encoded=self.nano_worker.synthesize(text,NANO_VOICES[self.engine],self.speed)

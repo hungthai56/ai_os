@@ -1,5 +1,11 @@
-name: Build experimental live ISO
-on: workflow_dispatch
+name: Build Hung AI Ultra Lite ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['iso/**', 'ultra/**', '.github/workflows/build-iso.yml']
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -8,8 +14,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build inside Debian 13 container
         run: docker run --rm --privileged -v "$GITHUB_WORKSPACE:/src" debian:13 bash /src/iso/build.sh
+      - name: Verify ISO checksum and boot catalog
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86
+          xorriso -indev HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso -report_el_torito plain
       - uses: actions/upload-artifact@v4
         with:
-          name: HungAI-OS-v0.10-live-amd64
+          name: HungAI-OS-Ultra-Lite-v0.13-preview-amd64
           path: dist/
+          compression-level: 0
           if-no-files-found: error
+          retention-days: 14
+      - name: Boot live system in QEMU (no host disk attached)
+        timeout-minutes: 12
+        run: bash ultra/qemu-smoke.sh dist/HungAI-OS-Ultra-Lite-v0.13-preview-amd64.iso
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ultra-boot-log
+          path: ultra-boot.log
+          if-no-files-found: ignore

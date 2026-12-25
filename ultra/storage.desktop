@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Chọn HDD dữ liệu
+Exec=xterm -hold -e sudo /usr/local/sbin/hung-ai-storage
+Icon=drive-harddisk
+Terminal=false
